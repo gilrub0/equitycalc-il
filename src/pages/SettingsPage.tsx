@@ -378,15 +378,17 @@ export function SettingsPage({
           <table className="w-full min-w-[400px] text-start text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs text-slate-500">
-                <th className="py-2 text-start">Bracket #</th>
-                <th className="py-2 text-start">Annual Limit (ILS)</th>
-                <th className="py-2 text-end">Rate (%)</th>
+                <th className="py-2 text-start">{isHe ? 'מדרגה' : 'Bracket #'}</th>
+                <th className="py-2 text-start">
+                  {isHe ? 'תקרה שנתית (₪)' : 'Annual Limit (ILS)'}
+                </th>
+                <th className="py-2 text-end">{isHe ? 'שיעור (%)' : 'Rate (%)'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {state.taxConfig.bracketsAnnual.map((b, idx) => (
                 <tr key={idx}>
-                  <td className="py-2.5 font-medium text-slate-700">#{idx + 1}</td>
+                  <td className="py-2.5 font-medium text-slate-700 tabular-nums">#{idx + 1}</td>
                   <td className="py-2.5 tabular-nums text-slate-800">
                     {b.upTo === null ? '∞' : formatILS(b.upTo)}
                   </td>
