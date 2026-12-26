@@ -419,7 +419,13 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                         : 'Copy from existing ticker (optional)'}
                     </span>
                     <select
-                      value=""
+                      value={
+                        uniqueByTicker.some(
+                          (g) => g.ticker.toUpperCase() === form.ticker.toUpperCase()
+                        )
+                          ? form.ticker.toUpperCase()
+                          : ''
+                      }
                       onChange={(e) => {
                         const chosen = uniqueByTicker.find(
                           (g) => g.ticker.toUpperCase() === e.target.value
