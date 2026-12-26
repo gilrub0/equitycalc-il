@@ -90,7 +90,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         save: editingId ? 'עדכן' : 'שמור',
         cancel: 'ביטול',
         ticker: 'טיקר',
-        tickerInfo: 'סימול המניה בבורסה (לדוגמה: GOOGL, NTAP, MSFT).',
+        tickerInfo: 'סימול המניה בבורסה (לדוגמה: GOOGL, AAPL, MSFT).',
         purchaseDate: 'תאריך רכישה',
         purchaseDateInfo: 'התאריך שבו נרכשו המניות עבורך בתוכנית ה-ESPP. ניתן לערוך בכל עת.',
         units: 'כמות מניות שנרכשו',
@@ -139,7 +139,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         save: editingId ? 'Update' : 'Save',
         cancel: 'Cancel',
         ticker: 'Ticker',
-        tickerInfo: 'Stock ticker symbol (e.g., GOOGL, NTAP, MSFT).',
+        tickerInfo: 'Stock ticker symbol (e.g., GOOGL, AAPL, MSFT).',
         purchaseDate: 'Purchase Date',
         purchaseDateInfo: 'The date the ESPP shares were purchased for you. You can edit it anytime.',
         units: 'Units Bought (whole)',
@@ -294,7 +294,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                 value={ticker}
                 onChange={(e) => setTicker(e.target.value.toUpperCase())}
                 onBlur={() => void handleFetchCurrentPrice()}
-                placeholder="NTAP"
+                placeholder="GOOGL"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase focus:border-teal-500 focus:outline-none"
               />
             </label>
