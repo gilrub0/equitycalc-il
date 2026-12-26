@@ -230,6 +230,7 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
                       ))}
                     </Pie>
                     <Tooltip
+                      wrapperStyle={{ zIndex: 50, pointerEvents: 'none' }}
                       content={({ active, payload }) => {
                         if (!active || !payload || payload.length === 0) return null;
                         const entry = payload[0].payload as {
@@ -239,15 +240,15 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
                         };
                         const pct = totalGrossILS > 0 ? (entry.value / totalGrossILS) * 100 : 0;
                         return (
-                          <div className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95">
-                            <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                          <div className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                            <div className="flex items-center gap-2 whitespace-nowrap text-xs font-medium text-slate-600 dark:text-slate-300">
                               <span
                                 className="h-2.5 w-2.5 shrink-0 rounded-full"
                                 style={{ backgroundColor: entry.color }}
                               />
                               <span>{entry.name}</span>
                             </div>
-                            <div className="mt-1 flex items-baseline gap-2.5 tabular-nums">
+                            <div className="mt-1 flex items-baseline gap-2.5 whitespace-nowrap tabular-nums">
                               <span className="text-sm font-bold text-slate-900 dark:text-white">
                                 {formatMoney(entry.value, state.currency, fxRate)}
                               </span>
@@ -261,7 +262,7 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
                     />
                   </PieChart>
                 </ResponsiveContainer>
-                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                <div className="pointer-events-none absolute inset-0 z-0 flex flex-col items-center justify-center text-center">
                   <span className="text-xl font-bold text-emerald-600 tabular-nums">
                     {formatPct(netSharePct)}
                   </span>
