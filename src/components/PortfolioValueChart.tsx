@@ -368,7 +368,10 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
         </div>
 
         {/* Range Switcher */}
-        <div className="inline-flex self-start rounded-md border border-slate-200 bg-slate-100 p-0.5 sm:self-auto">
+        <div
+          dir="ltr"
+          className="inline-flex self-start rounded-md border border-slate-200 bg-slate-100 p-0.5 sm:self-auto"
+        >
           {ranges.map((r) => (
             <button
               key={r}
@@ -411,7 +414,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
         )}
       </div>
 
-      <div className="mt-2 h-72 w-full">
+      <div dir="ltr" className="mt-2 h-72 w-full">
         {loading ? (
           <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
@@ -450,7 +453,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                 tick={{ fontSize: 11, fill: '#7c8fa1' }}
                 axisLine={false}
                 tickLine={false}
-                width={62}
+                width={68}
               />
               <Tooltip
                 wrapperStyle={{ zIndex: 50, pointerEvents: 'none' }}
@@ -458,7 +461,10 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                   if (!active || !payload || payload.length === 0) return null;
                   const p = payload[0].payload as ChartPoint;
                   return (
-                    <div className="min-w-[205px] rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-xl dark:border-slate-700 dark:bg-[#0e141b]">
+                    <div
+                      dir={isHe ? 'rtl' : 'ltr'}
+                      className="min-w-[205px] rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-xl dark:border-slate-700 dark:bg-[#0e141b]"
+                    >
                       <p className="border-b border-slate-100 pb-1.5 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-100">
                         {formatDate(p.dateISO, state.language)}
                       </p>
