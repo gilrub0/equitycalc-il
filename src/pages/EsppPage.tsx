@@ -689,22 +689,22 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
 
         return (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-label={labels.resultTitle}
             onClick={() => setTaxModalLot(null)}
           >
             <div
-              className="w-full max-w-sm rounded-md border border-slate-200 bg-white p-5 text-start text-sm shadow-xl dark:border-slate-700 dark:bg-[#0e141b]"
+              className="w-full max-w-[min(100%,20rem)] rounded-md border border-slate-200 bg-white p-4 text-start text-sm shadow-xl dark:border-slate-700 dark:bg-[#0e141b]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-700">
-                <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-700">
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {labels.resultTitle}
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-[11px] text-slate-500">
                     {taxModalLot.ticker} · {formatDate(taxModalLot.purchaseDate, state.language)} ·{' '}
                     {taxModalLot.sharesPurchased} {isHe ? 'מניות' : 'shares'}
                   </p>
@@ -713,13 +713,13 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                   type="button"
                   onClick={() => setTaxModalLot(null)}
                   aria-label={labels.cancel}
-                  className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                  className="shrink-0 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="mt-3.5 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <div className="mt-3 space-y-1.5 text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between gap-3">
                   <span>{labels.discountOrdinary}</span>
                   <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
