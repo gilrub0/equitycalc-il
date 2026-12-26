@@ -1,6 +1,10 @@
 import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Wallet } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { calculateEsppFromUnits, calculateRsuSaleTax } from '../engine/taxEngine';
+import {
+  calculateEsppFromUnits,
+  calculateRsuSaleTax,
+  getAnnualBaseIncomeILS,
+} from '../engine/taxEngine';
 import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState, TaxBreakdownResult } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
@@ -145,7 +149,7 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           <Wallet className="h-4 w-4 text-indigo-600" />
           <span className="text-slate-500">{t.overview.salaryBanner}</span>
           <span className="font-semibold text-slate-900 tabular-nums">
-            {formatILS(state.salary.monthlyGrossSalaryILS)}
+            {formatILS(getAnnualBaseIncomeILS(state.salary))}
           </span>
           <span className="text-xs font-medium text-indigo-600">{t.overview.editSalary}</span>
         </button>

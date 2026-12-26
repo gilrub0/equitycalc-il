@@ -102,9 +102,7 @@ export function SettingsPage({
         </div>
 
         {(() => {
-          const currentMonth = new Date().getMonth() + 1;
           const raiseMonth = Math.max(2, Math.min(12, state.salary.raiseEffectiveMonth ?? 7));
-          const rangeEndMonth = raiseMonth <= currentMonth ? currentMonth : 12;
 
           return (
             <>
@@ -175,8 +173,8 @@ export function SettingsPage({
                       <label className="block text-sm">
                         <span className="font-medium text-slate-700">
                           {isHe
-                            ? `חודשים ${raiseMonth}–${rangeEndMonth} (${monthNames[raiseMonth - 1]}–${monthNames[rangeEndMonth - 1]})`
-                            : `Months ${raiseMonth}–${rangeEndMonth} (${monthNames[raiseMonth - 1]}–${monthNames[rangeEndMonth - 1]})`}
+                            ? `חודשים ${raiseMonth}–12 (${monthNames[raiseMonth - 1]}–${monthNames[11]})`
+                            : `Months ${raiseMonth}–12 (${monthNames[raiseMonth - 1]}–${monthNames[11]})`}
                         </span>
                         <input
                           type="number"

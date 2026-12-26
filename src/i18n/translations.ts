@@ -52,7 +52,7 @@ export const translations = {
       monthsLeft: 'mo left',
       esppLot: 'ESPP Lot',
       ordinaryTrack: 'Ordinary Track',
-      salaryBanner: 'Using monthly gross salary:',
+      salaryBanner: 'Using yearly gross income:',
       editSalary: 'Edit',
     },
     rsu: {
@@ -260,7 +260,7 @@ export const translations = {
       monthsLeft: 'חוד׳ נותרו',
       esppLot: 'מנת ESPP',
       ordinaryTrack: 'מסלול פירותי',
-      salaryBanner: 'לפי שכר ברוטו חודשי:',
+      salaryBanner: 'לפי הכנסה שנתית ברוטו:',
       editSalary: 'עריכה',
     },
     rsu: {
