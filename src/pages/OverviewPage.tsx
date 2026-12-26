@@ -75,11 +75,14 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
 
   const totalIncomeTaxILS =
     rsuCalcs.reduce((acc, r) => acc + r.nowTax.incomeTaxOnOrdinaryILS, 0) +
-    esppCalcs.reduce((acc, e) => acc + e.res.incomeTaxOnDiscountILS, 0);
+    esppCalcs.reduce(
+      (acc, e) => acc + (e.lot.benefitTaxPaid ? 0 : e.res.incomeTaxOnDiscountILS),
+      0
+    );
 
   const totalBlILS =
     rsuCalcs.reduce((acc, r) => acc + r.nowTax.bituachLeumiILS, 0) +
-    esppCalcs.reduce((acc, e) => acc + e.res.bituachLeumiILS, 0);
+    esppCalcs.reduce((acc, e) => acc + (e.lot.benefitTaxPaid ? 0 : e.res.bituachLeumiILS), 0);
 
   const totalCgtILS =
     rsuCalcs.reduce((acc, r) => acc + r.nowTax.capitalGainsTaxILS, 0) +

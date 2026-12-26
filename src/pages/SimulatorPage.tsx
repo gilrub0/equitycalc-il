@@ -223,7 +223,9 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
           lot.offeringStartFMVUSD > 0 ? lot.offeringStartFMVUSD : lot.purchaseDateFMVUSD;
         const grossSale = qty * Math.max(0, salePriceUSD) * fxRate;
         const discountPerShareUSD = Math.max(0, benefitBaseUSD - lot.purchasePriceUSD);
-        const discountBenefit = qty * discountPerShareUSD * safeFxPurchase;
+        const discountBenefit = lot.benefitTaxPaid
+          ? 0
+          : qty * discountPerShareUSD * safeFxPurchase;
         const postDiff = qty * (Math.max(0, salePriceUSD) * fxRate - benefitBaseUSD * safeFxPurchase);
         grossILS += grossSale;
         ordinaryILS += discountBenefit;

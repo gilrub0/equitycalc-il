@@ -85,6 +85,7 @@ export interface EsppLot {
   purchasePriceUSD: number;
   actualCostILS: number;
   refundILS: number;
+  benefitTaxPaid?: boolean; // true if ordinary tax on employee benefit was already withheld via salary
   notes?: string;
 }
 

@@ -37,14 +37,16 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
   const [purchasePriceUSD, setPurchasePriceUSD] = useState(0);
   const [purchaseDateFMVUSD, setPurchaseDateFMVUSD] = useState(0);
   const [salePriceUSD, setSalePriceUSD] = useState(0);
+  const [benefitTaxPaid, setBenefitTaxPaid] = useState(false);
   const [fetchingPrice, setFetchingPrice] = useState(false);
 
   const handleFetchCurrentPrice = async (symOverride?: string) => {
     const sym = (symOverride ?? ticker).trim().toUpperCase();
     if (!sym) return;
 
-    // Instant prepopulate if we already have this ticker in RSU grants
-    const knownGrant = state.rsuGrants.find((g) => g.ticker.toUpperCase() === sym && g.currentPriceUSD > 0);
+    const knownGrant = state.rsuGrants.find(
+      (g) => g.ticker.toUpperCase() === sym && g.currentPriceUSD > 0
+    );
     if (knownGrant && salePriceUSD === 0) {
       setSalePriceUSD(knownGrant.currentPriceUSD);
     }
@@ -65,6 +67,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
     setPurchasePriceUSD(lot.purchasePriceUSD);
     setPurchaseDateFMVUSD(lot.purchaseDateFMVUSD);
     setSalePriceUSD(lot.currentPriceUSD);
+    setBenefitTaxPaid(Boolean(lot.benefitTaxPaid));
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -76,6 +79,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
     setPurchasePriceUSD(0);
     setPurchaseDateFMVUSD(0);
     setSalePriceUSD(0);
+    setBenefitTaxPaid(false);
   };
 
   const labels = isHe
@@ -97,10 +101,14 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         purchaseFMVInfo: 'שווי השוק ההוגן (FMV) של המניה ביום שבו בוצעה הרכישה. משמש כבסיס לחישוב מס ההטבה הפירותית.',
         salePrice: 'מחיר מכירה משוער ($)',
         salePriceInfo: 'המחיר שבו תרצה להדמות מכירה (נוכחי או עתידי).',
+        benefitPaidLabel: 'מס על ההטבה כבר נוכה מהשכר',
+        benefitPaidInfo:
+          'סמן אם המעסיק כבר ניכה מתלוש השכר את מס ההכנסה וביטוח לאומי על הטבת ה-ESPP — כך שבמכירה ינוכה רק מס רווח הון (25%).',
         resultTitle: 'פירוט מיסוי ישראלי',
         totalPaid: 'סה״כ ששולם',
         benefitBase: 'בסיס חישוב הטבה',
         unitsLabel: 'יחידות',
+        valueCol: 'שווי נוכחי',
         discountOrdinary: 'הטבת עובד (מס שכר)',
         postPurchaseGain: 'רווח הון (25%)',
         capitalLoss: 'הפסד הון (0 מס)',
@@ -108,7 +116,9 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         blTax: 'ביטוח לאומי ובריאות',
         cgtTax: 'מס רווח הון (25%)',
         masYesef: 'מס יסף',
-        estimatedTaxes: 'מיסים משוערים',
+        alreadyPaid: 'שולם בתלוש (הטבה)',
+        dueAtSale: 'ינוכה במכירה',
+        estimatedTaxes: 'סה״כ מס',
         netProfit: 'רווח נטו',
         roi: 'תשואה (ROI)',
         quickSale: 'מכירה במחיר רכישה (שוק)',
@@ -120,6 +130,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         edit: 'ערוך',
         delete: 'מחק',
         basePurchase: 'לפי מחיר רכישה',
+        paidBadge: 'נוכה בשכר',
       }
     : {
         title: 'ESPP Plans & Calculator',
@@ -139,10 +150,14 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         purchaseFMVInfo: 'Fair market value (closing price) of the stock on the purchase date. Used as the base for employee benefit tax.',
         salePrice: 'Simulated Sale Price ($)',
         salePriceInfo: 'Target or current market price per share to simulate selling at.',
+        benefitPaidLabel: 'Benefit tax already deducted from salary',
+        benefitPaidInfo:
+          'Check if your employer already withheld income tax & Bituach Leumi on the ESPP discount via payroll — so only capital gains tax (25%) remains to be deducted at sale.',
         resultTitle: 'Israeli Tax Breakdown',
         totalPaid: 'Total Paid',
         benefitBase: 'Benefit Tax Base',
         unitsLabel: 'Units',
+        valueCol: 'Value',
         discountOrdinary: 'Employee Benefit (Salary Tax)',
         postPurchaseGain: 'Capital Gain (25%)',
         capitalLoss: 'Capital Loss (0 CGT)',
@@ -150,7 +165,9 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         blTax: 'Bituach Leumi & Health',
         cgtTax: 'Capital Gains Tax (25%)',
         masYesef: 'Mas Yesef (Surtax)',
-        estimatedTaxes: 'Estimated Israeli Taxes',
+        alreadyPaid: 'Already Paid (Salary)',
+        dueAtSale: 'To Be Deducted at Sale',
+        estimatedTaxes: 'Est. Tax',
         netProfit: 'Net Profit',
         roi: 'ROI',
         quickSale: 'Sell at Purchase FMV',
@@ -162,6 +179,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         edit: 'Edit',
         delete: 'Delete',
         basePurchase: 'Purchase Date FMV',
+        paidBadge: 'Paid in salary',
       };
 
   const effectiveSalePrice = salePriceUSD > 0 ? salePriceUSD : purchaseDateFMVUSD;
@@ -176,6 +194,10 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
     salary: state.salary,
     config: state.taxConfig,
   });
+
+  const benefitTaxPartILS = sim.incomeTaxOnDiscountILS + sim.bituachLeumiILS;
+  const alreadyPaidTaxILS = benefitTaxPaid ? benefitTaxPartILS : 0;
+  const dueAtSaleTaxILS = Math.max(0, sim.totalTaxILS - alreadyPaidTaxILS);
 
   const quickSale = calculateEsppFromUnits({
     unitsBought,
@@ -220,6 +242,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
       purchasePriceUSD: Math.max(0, purchasePriceUSD),
       actualCostILS: sim.actualCostILS,
       refundILS: 0,
+      benefitTaxPaid,
     };
     if (editingId) {
       onUpdateLot(lot);
@@ -322,7 +345,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
               />
             </label>
 
-            <div className="block text-sm sm:col-span-2">
+            <div className="block text-sm">
               <LabelWithInfo label={labels.salePrice} tooltip={labels.salePriceInfo} />
               <div className="mt-1.5 flex gap-2">
                 <input
@@ -349,6 +372,17 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                 </button>
               </div>
             </div>
+
+            {/* Benefit Tax Already Deducted From Salary */}
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm sm:col-span-2">
+              <LabelWithInfo label={labels.benefitPaidLabel} tooltip={labels.benefitPaidInfo} />
+              <input
+                type="checkbox"
+                checked={benefitTaxPaid}
+                onChange={(e) => setBenefitTaxPaid(e.target.checked)}
+                className="h-4 w-4 shrink-0 rounded accent-teal-600"
+              />
+            </label>
           </div>
         </div>
 
@@ -419,6 +453,25 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                   </span>
                 </div>
               )}
+
+              {benefitTaxPaid && (
+                <>
+                  <div className="my-1.5 border-t border-slate-200" />
+                  <div className="flex justify-between text-emerald-700">
+                    <span>{labels.alreadyPaid}</span>
+                    <span className="font-semibold tabular-nums">
+                      {formatMoney(alreadyPaidTaxILS, state.currency, fxRate)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-semibold text-amber-600">
+                    <span>{labels.dueAtSale}</span>
+                    <span className="tabular-nums">
+                      {formatMoney(dueAtSaleTaxILS, state.currency, fxRate)}
+                    </span>
+                  </div>
+                </>
+              )}
+
               <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold">
                 <span className="text-slate-800">{labels.estimatedTaxes}</span>
                 <span className="tabular-nums text-amber-600">
@@ -489,16 +542,17 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
           <p className="p-6 text-center text-sm text-slate-500">{labels.noLots}</p>
         ) : (
           <div className="overflow-x-auto lg:overflow-visible">
-            <table className="w-full min-w-[680px] text-start text-sm">
+            <table className="w-full min-w-[780px] text-start text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
-                  <th className="px-5 py-3 text-start">{labels.ticker}</th>
-                  <th className="px-5 py-3 text-start">{labels.date}</th>
-                  <th className="px-5 py-3 text-end">{labels.unitsLabel}</th>
-                  <th className="px-5 py-3 text-end">{labels.paidPrice}</th>
-                  <th className="px-5 py-3 text-end">{labels.totalPaid}</th>
-                  <th className="px-5 py-3 text-end">{labels.estimatedTaxes}</th>
-                  <th className="px-5 py-3 text-end">{labels.actions}</th>
+                  <th className="px-4 py-3 text-start">{labels.ticker}</th>
+                  <th className="px-4 py-3 text-start">{labels.date}</th>
+                  <th className="px-4 py-3 text-end">{labels.unitsLabel}</th>
+                  <th className="px-4 py-3 text-end">{labels.totalPaid}</th>
+                  <th className="px-4 py-3 text-end">{labels.valueCol}</th>
+                  <th className="px-4 py-3 text-end">{labels.estimatedTaxes}</th>
+                  <th className="px-4 py-3 text-end">{labels.netProfit}</th>
+                  <th className="px-4 py-3 text-end">{labels.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -514,25 +568,39 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                     salary: state.salary,
                     config: state.taxConfig,
                   });
+                  const lotAlreadyPaid = lot.benefitTaxPaid
+                    ? lotTax.incomeTaxOnDiscountILS + lotTax.bituachLeumiILS
+                    : 0;
+                  const lotDueAtSale = Math.max(0, lotTax.totalTaxILS - lotAlreadyPaid);
+
                   return (
                     <tr key={lot.id}>
-                      <td className="px-5 py-3 font-semibold text-slate-900">{lot.ticker}</td>
-                      <td className="px-5 py-3 text-slate-600">
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="font-semibold text-slate-900">{lot.ticker}</span>
+                          {lot.benefitTaxPaid && (
+                            <span className="w-fit rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                              {labels.paidBadge}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3 text-slate-600">
                         {formatDate(lot.purchaseDate, state.language)}
                       </td>
-                      <td className="px-5 py-3 text-end tabular-nums text-slate-900">
+                      <td className="px-4 py-3 text-end tabular-nums text-slate-900">
                         {lot.sharesPurchased}
                       </td>
-                      <td className="px-5 py-3 text-end tabular-nums text-slate-700">
-                        {formatUSD(lot.purchasePriceUSD, 2)}
-                      </td>
-                      <td className="px-5 py-3 text-end tabular-nums text-slate-600">
+                      <td className="px-4 py-3 text-end tabular-nums text-slate-600">
                         {formatILS(lot.actualCostILS, 0)}
                       </td>
-                      <td className="px-5 py-3 text-end">
+                      <td className="px-4 py-3 text-end font-semibold tabular-nums text-slate-900">
+                        {formatMoney(lotTax.grossSaleILS, state.currency, fxRate)}
+                      </td>
+                      <td className="px-4 py-3 text-end">
                         <span className="group relative inline-flex items-center justify-end gap-1.5">
                           <span className="font-semibold tabular-nums text-amber-600">
-                            {formatMoney(lotTax.totalTaxILS, state.currency, fxRate)}
+                            {formatMoney(lotDueAtSale, state.currency, fxRate)}
                           </span>
                           <button
                             type="button"
@@ -591,8 +659,25 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                                   </span>
                                 </div>
                               )}
+                              {lot.benefitTaxPaid && (
+                                <>
+                                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-700" />
+                                  <div className="flex justify-between gap-2 text-emerald-600">
+                                    <span>{labels.alreadyPaid}</span>
+                                    <span className="tabular-nums">
+                                      {formatMoney(lotAlreadyPaid, state.currency, fxRate)}
+                                    </span>
+                                  </div>
+                                  <div className="flex justify-between gap-2 font-semibold text-amber-600">
+                                    <span>{labels.dueAtSale}</span>
+                                    <span className="tabular-nums">
+                                      {formatMoney(lotDueAtSale, state.currency, fxRate)}
+                                    </span>
+                                  </div>
+                                </>
+                              )}
                               <div className="my-1.5 border-t border-slate-200 dark:border-slate-700" />
-                              <div className="flex justify-between gap-2 font-semibold text-amber-600">
+                              <div className="flex justify-between gap-2 font-semibold text-slate-900 dark:text-white">
                                 <span>{labels.estimatedTaxes}</span>
                                 <span className="tabular-nums">
                                   {formatMoney(lotTax.totalTaxILS, state.currency, fxRate)}
@@ -608,7 +693,14 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                           </div>
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-end">
+                      <td
+                        className={`px-4 py-3 text-end font-bold tabular-nums ${
+                          lotTax.netProfitILS >= 0 ? 'text-emerald-600' : 'text-red-600'
+                        }`}
+                      >
+                        {formatMoney(lotTax.netProfitILS, state.currency, fxRate)}
+                      </td>
+                      <td className="px-4 py-3 text-end">
                         <div className="inline-flex items-center gap-1">
                           <button
                             onClick={() => handleEditLot(lot)}
