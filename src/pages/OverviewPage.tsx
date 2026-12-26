@@ -18,15 +18,16 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
 
   const rsuCalcs = state.rsuGrants.map((rawGrant) => {
     const v = calculateVesting(
-      rawGrant.grantDate,
+      rawGrant.vestingStartDate || rawGrant.grantDate,
       rawGrant.totalShares,
       rawGrant.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
       todayISO
     );
-    const grant = { ...rawGrant, vestedShares: v.vestedShares };
+    const sellableShares = Math.max(0, v.vestedShares - (rawGrant.soldShares || 0));
+    const grant = { ...rawGrant, vestedShares: sellableShares };
     const nowTax = calculateRsuSaleTax({
       grant,
-      sharesToSell: grant.vestedShares,
+      sharesToSell: sellableShares,
       salePriceUSD: grant.currentPriceUSD,
       fxRate,
       saleDateISO: todayISO,

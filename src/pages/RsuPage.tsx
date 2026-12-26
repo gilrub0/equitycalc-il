@@ -35,12 +35,14 @@ const emptyGrantForm = (preset?: Partial<RsuGrant>): Omit<RsuGrant, 'id'> => {
     ticker: preset?.ticker ?? '',
     companyName: preset?.companyName ?? '',
     grantDate: today,
+    vestingStartDate: '',
     trusteeDepositDate: today,
     companyType: preset?.companyType ?? 'public', // default: public
     track: preset?.track ?? '102_capital_gains',
     vestingSchedule: preset?.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
     totalShares: 100,
     vestedShares: 0,
+    soldShares: 0,
     grant30DayAvgUSD: 0,
     currentPriceUSD: preset?.currentPriceUSD ?? 0,
     notes: '',
@@ -70,17 +72,20 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
     const { id: _id, ...rest } = g;
     setForm({
       ...rest,
+      vestingStartDate: rest.vestingStartDate ?? '',
+      soldShares: rest.soldShares ?? 0,
       vestingSchedule: rest.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
     });
     setShowModal(true);
   };
 
   const vestingPreview = calculateVesting(
-    form.grantDate,
+    form.vestingStartDate || form.grantDate,
     form.totalShares,
     form.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
     todayISO
   );
+  const previewSellable = Math.max(0, vestingPreview.vestedShares - (Number(form.soldShares) || 0));
 
   const handleAutoFetch = async (tickerOverride?: string, grantDateOverride?: string) => {
     const sym = (tickerOverride ?? form.ticker).trim().toUpperCase();
@@ -115,16 +120,20 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
   const buildCleanedGrant = (): RsuGrant => {
     const schedule = form.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE;
     const total = Math.max(0, Number(form.totalShares) || 0);
-    const v = calculateVesting(form.grantDate, total, schedule, todayISO);
+    const sold = Math.max(0, Number(form.soldShares) || 0);
+    const cleanVestStart = form.vestingStartDate?.trim() || undefined;
+    const v = calculateVesting(cleanVestStart || form.grantDate, total, schedule, todayISO);
     return {
       ...form,
       id: editingId ?? `rsu-${Date.now()}`,
       ticker: form.ticker.trim().toUpperCase() || 'RSU',
       companyName: form.companyName.trim() || getKnownCompanyName(form.ticker) || form.ticker.trim().toUpperCase(),
-      trusteeDepositDate: form.grantDate, // internally equals grantDate
+      vestingStartDate: cleanVestStart,
+      trusteeDepositDate: form.grantDate, // Section 102 clock always uses grantDate
       vestingSchedule: schedule,
       totalShares: total,
       vestedShares: v.vestedShares,
+      soldShares: sold,
       nextVestDate: v.nextVestDateISO ?? undefined,
       grant30DayAvgUSD: Math.max(0, Number(form.grant30DayAvgUSD) || 0),
       currentPriceUSD: Math.max(0, Number(form.currentPriceUSD) || 0),
@@ -179,12 +188,19 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {state.rsuGrants.map((grant) => {
             const schedule = grant.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE;
-            const v = calculateVesting(grant.grantDate, grant.totalShares, schedule, todayISO);
-            const effectiveGrant: RsuGrant = { ...grant, vestedShares: v.vestedShares };
+            const v = calculateVesting(
+              grant.vestingStartDate || grant.grantDate,
+              grant.totalShares,
+              schedule,
+              todayISO
+            );
+            const sold = grant.soldShares ?? 0;
+            const sellableShares = Math.max(0, v.vestedShares - sold);
+            const effectiveGrant: RsuGrant = { ...grant, vestedShares: sellableShares };
 
             const nowTax = calculateRsuSaleTax({
               grant: effectiveGrant,
-              sharesToSell: v.vestedShares,
+              sharesToSell: sellableShares,
               salePriceUSD: grant.currentPriceUSD,
               fxRate,
               saleDateISO: todayISO,
@@ -193,7 +209,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
             });
             const waitTax = calculateRsuSaleTax({
               grant: effectiveGrant,
-              sharesToSell: v.vestedShares,
+              sharesToSell: sellableShares,
               salePriceUSD: grant.currentPriceUSD,
               fxRate,
               saleDateISO: todayISO,
@@ -311,9 +327,13 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                 {/* Key metrics */}
                 <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3.5 text-sm sm:grid-cols-4">
                   <div>
-                    <p className="text-xs text-slate-500">{t.rsu.vestedShares}</p>
+                    <p className="text-xs text-slate-500">
+                      {sold > 0 ? t.rsu.sellableShares : t.rsu.vestedShares}
+                    </p>
                     <p className="font-semibold text-slate-900 tabular-nums">
-                      {v.vestedShares} / {grant.totalShares}
+                      {sold > 0
+                        ? `${sellableShares} (${v.vestedShares}/${grant.totalShares})`
+                        : `${v.vestedShares} / ${grant.totalShares}`}
                     </p>
                   </div>
                   <div>
@@ -510,6 +530,38 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                 />
               </label>
 
+              {/* Optional Vesting Start Date (separate from Grant Date for Section 102 clock) */}
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">{t.rsu.vestingStartDate}</span>
+                <input
+                  type="date"
+                  value={form.vestingStartDate ?? ''}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      vestingStartDate: e.target.value,
+                    }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+                <span className="mt-1 block text-[11px] text-slate-500">{t.rsu.vestingStartHint}</span>
+              </label>
+
+              {/* Optional Already Sold Shares */}
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">{t.rsu.soldShares}</span>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={form.soldShares ?? 0}
+                  onChange={(e) =>
+                    setForm({ ...form, soldShares: Math.max(0, Number(e.target.value)) })
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
+
               {/* Vesting Schedule Profile */}
               <label className="block text-sm sm:col-span-2">
                 <span className="font-medium text-slate-700">{t.rsu.vestingSchedule}</span>
@@ -531,6 +583,10 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                     {t.rsu.vestingPreview}:{' '}
                     <strong className="tabular-nums text-emerald-700">
                       {vestingPreview.vestedShares} {t.rsu.vestedShares}
+                    </strong>{' '}
+                    ·{' '}
+                    <strong className="tabular-nums text-indigo-700">
+                      {previewSellable} {t.rsu.sellableShares}
                     </strong>{' '}
                     ·{' '}
                     <strong className="tabular-nums text-slate-700">

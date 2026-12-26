@@ -48,13 +48,15 @@ export interface RsuGrant {
   id: string;
   ticker: string;
   companyName: string;
-  grantDate: string; // YYYY-MM-DD
+  grantDate: string; // YYYY-MM-DD (used for Section 102 24-mo clock & 30-day avg)
+  vestingStartDate?: string; // YYYY-MM-DD (optional — defaults to grantDate for vesting math)
   trusteeDepositDate: string; // YYYY-MM-DD (kept internally, defaults to grantDate)
   companyType: CompanyType; // default 'public'
   track: RsuTrack; // default '102_capital_gains'
   vestingSchedule?: VestingScheduleId; // default '4yr_1yr_cliff_quarterly'
   totalShares: number;
-  vestedShares: number; // computed from grantDate + vestingSchedule + totalShares
+  vestedShares: number; // computed from vestingStartDate/grantDate + vestingSchedule + totalShares
+  soldShares?: number; // optional already-sold shares (excluded from sellable value/tax)
   grant30DayAvgUSD: number; // 30-trading-day avg before grant (public companies)
   currentPriceUSD: number;
   nextVestDate?: string;

@@ -18,17 +18,18 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
   const sources = [
     ...state.rsuGrants.map((raw) => {
       const v = calculateVesting(
-        raw.grantDate,
+        raw.vestingStartDate || raw.grantDate,
         raw.totalShares,
         raw.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
         todayISO
       );
-      const g = { ...raw, vestedShares: v.vestedShares };
+      const sellableShares = Math.max(0, v.vestedShares - (raw.soldShares || 0));
+      const g = { ...raw, vestedShares: sellableShares };
       return {
         key: `rsu:${g.id}`,
         type: 'rsu' as const,
-        label: `RSU · ${g.ticker} (${g.vestedShares} ${sharesWord})`,
-        maxShares: g.vestedShares,
+        label: `RSU · ${g.ticker} (${sellableShares} ${sharesWord})`,
+        maxShares: sellableShares,
         defaultPrice: g.currentPriceUSD,
         grant: g,
       };
