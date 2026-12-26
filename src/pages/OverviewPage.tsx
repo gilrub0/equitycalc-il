@@ -108,7 +108,7 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
   const chartData = [
     { name: t.overview.netLabel, value: Math.round(totalNetILS), color: '#10B981' },
     { name: t.overview.incomeTaxLabel, value: Math.round(totalIncomeTaxILS), color: '#F59E0B' },
-    { name: t.overview.cgtLabel, value: Math.round(totalCgtILS), color: '#6366F1' },
+    { name: t.overview.cgtLabel, value: Math.round(totalCgtILS), color: '#06B6D4' },
     { name: t.overview.blLabel, value: Math.round(totalBlILS), color: '#94A3B8' },
     { name: t.overview.masYesefLabel, value: Math.round(totalMasYesefILS), color: '#F43F5E' },
   ].filter((d) => d.value > 0);
@@ -161,10 +161,12 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">{t.overview.grossValue}</p>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-md border border-slate-200/80 border-t-2 border-t-slate-400 bg-white p-4 shadow-xs dark:border-t-slate-500">
+          <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+            {t.overview.grossValue}
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
             {formatMoney(totalGrossILS, state.currency, fxRate)}
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -172,9 +174,11 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-emerald-200/70 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">{t.overview.netTakeHome}</p>
-          <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
+        <div className="rounded-md border border-emerald-200/70 border-t-2 border-t-emerald-500 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+            {t.overview.netTakeHome}
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-emerald-600 tabular-nums">
             {formatMoney(totalNetILS, state.currency, fxRate)}
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -182,9 +186,11 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">{t.overview.taxBurden}</p>
-          <p className="mt-2 text-2xl font-bold text-amber-600 tabular-nums">
+        <div className="rounded-md border border-slate-200/80 border-t-2 border-t-amber-500 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+            {t.overview.taxBurden}
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-amber-600 tabular-nums">
             {formatPct(effectiveTaxPct)}
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -192,9 +198,11 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </p>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-medium text-slate-500">{t.overview.eligible102}</p>
-          <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+        <div className="rounded-md border border-slate-200/80 border-t-2 border-t-cyan-500 bg-white p-4 shadow-xs">
+          <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+            {t.overview.eligible102}
+          </p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-teal-600 tabular-nums">
             {formatMoney(eligible102GrossILS, state.currency, fxRate)}
           </p>
           <p className="mt-1 text-xs text-slate-500 tabular-nums">
@@ -223,8 +231,8 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
                       nameKey="name"
                       innerRadius={64}
                       outerRadius={92}
-                      paddingAngle={3}
-                      cornerRadius={6}
+                      paddingAngle={2}
+                      cornerRadius={2}
                       stroke="none"
                       isAnimationActive={true}
                     >

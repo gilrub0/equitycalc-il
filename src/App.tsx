@@ -183,20 +183,22 @@ export function App() {
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:flex lg:flex-col">
-        <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
+      <aside className="hidden w-60 shrink-0 border-e border-slate-200 bg-white lg:flex lg:flex-col">
+        <div className="flex h-14 items-center gap-3 border-b border-slate-200 px-4">
           <img
             src={`${import.meta.env.BASE_URL}icon.svg`}
             alt="EquityCalc IL"
-            className="h-9 w-9 rounded-xl shadow-xs"
+            className="h-8 w-8 rounded-md shadow-xs"
           />
-          <div>
-            <p className="text-base font-bold leading-tight text-slate-900">{t.appName}</p>
-            <p className="text-xs text-slate-500">{t.appSubtitle}</p>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-wide uppercase text-slate-900">
+              {t.appName}
+            </p>
+            <p className="truncate text-[11px] text-slate-500">{t.appSubtitle}</p>
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 p-3">
+        <nav className="flex-1 space-y-0.5 p-2">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -204,14 +206,14 @@ export function App() {
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                className={`flex w-full items-center gap-3 rounded-md border-s-2 px-3 py-2 text-sm font-medium transition ${
                   active
-                    ? 'bg-indigo-50 text-indigo-700 dark:text-indigo-300'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700 dark:border-emerald-400 dark:text-emerald-400'
+                    : 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 ${active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}
+                  className={`h-4 w-4 ${active ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-400'}`}
                 />
                 {item.label}
               </button>
@@ -223,24 +225,26 @@ export function App() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:h-16 lg:flex-nowrap lg:py-0">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur-sm sm:px-6 lg:h-14 lg:flex-nowrap lg:py-0">
           <div className="flex items-center gap-2.5 lg:hidden">
             <img
               src={`${import.meta.env.BASE_URL}icon.svg`}
               alt="EquityCalc IL"
-              className="h-8 w-8 rounded-lg"
+              className="h-7 w-7 rounded-md"
             />
-            <span className="text-sm font-bold text-slate-900">{t.appName}</span>
+            <span className="text-sm font-bold tracking-wide uppercase text-slate-900">
+              {t.appName}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
-            {/* FX Rate Status Pill */}
+            {/* FX Rate Status Strip */}
             <button
               onClick={() => void refreshLiveFx()}
               title={t.header.refreshRate}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition ${
+              className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-semibold tabular-nums transition ${
                 state.fx.overrideEnabled
-                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:text-indigo-300'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:text-emerald-400'
                   : state.fx.fetchStatus === 'error'
                   ? 'border-amber-200 bg-amber-50 text-amber-800 dark:text-amber-300'
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -249,21 +253,22 @@ export function App() {
               <RefreshCw
                 className={`h-3 w-3 ${state.fx.fetchStatus === 'loading' ? 'animate-spin' : ''}`}
               />
-              <span>1$ = ₪{activeFxRate.toFixed(3)}</span>
+              <span>USD/ILS {activeFxRate.toFixed(3)}</span>
               {state.fx.overrideEnabled ? (
                 <span className="hidden sm:inline">· {t.header.overrideActive}</span>
               ) : state.fx.fetchStatus === 'error' ? (
                 <span className="hidden sm:inline">· {t.header.rateUnavailable}</span>
               ) : state.fx.liveRate ? (
-                <span className="hidden text-emerald-600 dark:text-emerald-400 sm:inline">
-                  · {t.header.liveRate}
+                <span className="hidden items-center gap-1 text-emerald-600 dark:text-emerald-400 sm:inline-flex">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  {t.header.liveRate}
                 </span>
               ) : null}
             </button>
 
             {/* Theme Switcher (System / Light / Dark) */}
             <div
-              className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5"
+              className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5"
               role="group"
               aria-label="Theme"
             >
@@ -276,9 +281,9 @@ export function App() {
                     type="button"
                     title={opt.title}
                     onClick={() => setState((prev) => ({ ...prev, theme: opt.id }))}
-                    className={`rounded-full p-1.5 transition ${
+                    className={`rounded-sm p-1.5 transition ${
                       active
-                        ? 'bg-white text-indigo-600 shadow-xs dark:text-indigo-300'
+                        ? 'bg-white text-emerald-600 shadow-xs dark:text-emerald-400'
                         : 'text-slate-500 hover:text-slate-800'
                     }`}
                   >
@@ -289,12 +294,12 @@ export function App() {
             </div>
 
             {/* Currency Toggle */}
-            <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+            <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
               {(['ILS', 'USD'] as const).map((cur) => (
                 <button
                   key={cur}
                   onClick={() => setState((prev) => ({ ...prev, currency: cur }))}
-                  className={`rounded-full px-2.5 py-1 transition ${
+                  className={`rounded-sm px-2.5 py-1 transition ${
                     state.currency === cur
                       ? 'bg-white text-slate-900 shadow-xs'
                       : 'text-slate-500 hover:text-slate-800'
@@ -313,9 +318,9 @@ export function App() {
                   language: prev.language === 'en' ? 'he' : 'en',
                 }))
               }
-              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              <Languages className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
+              <Languages className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               {state.language === 'en' ? 'עברית' : 'EN'}
             </button>
           </div>
