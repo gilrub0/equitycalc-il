@@ -101,135 +101,175 @@ export function SettingsPage({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">{t.settings.monthlyGross}</span>
-            <input
-              type="number"
-              min={0}
-              step={500}
-              value={state.salary.monthlyGrossSalaryILS}
-              onChange={(e) =>
-                onUpdateSalary({
-                  ...state.salary,
-                  monthlyGrossSalaryILS: Math.max(0, Number(e.target.value)),
-                })
-              }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
-            />
-          </label>
+        {(() => {
+          const currentMonth = new Date().getMonth() + 1;
+          const raiseMonth = Math.max(2, Math.min(12, state.salary.raiseEffectiveMonth ?? 7));
+          const rangeEndMonth = raiseMonth <= currentMonth ? currentMonth : 12;
 
-          <label className="block text-sm">
-            <span className="font-medium text-slate-700">{t.settings.creditPoints}</span>
-            <input
-              type="number"
-              min={0}
-              step={0.25}
-              value={state.salary.creditPoints}
-              onChange={(e) =>
-                onUpdateSalary({
-                  ...state.salary,
-                  creditPoints: Math.max(0, Number(e.target.value)),
-                })
-              }
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
-            />
-            <span className="mt-1 block text-xs text-slate-500">{t.settings.creditHint}</span>
-          </label>
+          return (
+            <>
+              <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {!hasRaise ? (
+                  <label className="block text-sm">
+                    <span className="font-medium text-slate-700">{t.settings.monthlyGross}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      step={500}
+                      value={state.salary.monthlyGrossSalaryILS}
+                      onChange={(e) =>
+                        onUpdateSalary({
+                          ...state.salary,
+                          monthlyGrossSalaryILS: Math.max(0, Number(e.target.value)),
+                        })
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
+                    />
+                  </label>
+                ) : (
+                  <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 p-3.5 sm:col-span-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <label className="block text-sm">
+                        <span className="font-medium text-slate-700">
+                          {isHe
+                            ? `חודשים 1–${raiseMonth - 1} (${monthNames[0]}–${monthNames[raiseMonth - 2]})`
+                            : `Months 1–${raiseMonth - 1} (${monthNames[0]}–${monthNames[raiseMonth - 2]})`}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={500}
+                          value={state.salary.monthlyGrossSalaryILS}
+                          onChange={(e) =>
+                            onUpdateSalary({
+                              ...state.salary,
+                              monthlyGrossSalaryILS: Math.max(0, Number(e.target.value)),
+                            })
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
+                        />
+                      </label>
 
-          {/* Optional Annual Bonus directly in Salary Profile */}
-          <label className="block text-sm sm:col-span-2">
-            <span className="font-medium text-slate-700">
-              {isHe ? 'בונוסים שנתיים (₪ — אופציונלי)' : 'Annual Bonuses (₪ — optional)'}
-            </span>
-            <input
-              type="number"
-              min={0}
-              step={1000}
-              value={state.salary.annualBonusILS}
-              onChange={(e) =>
-                onUpdateSalary({
-                  ...state.salary,
-                  annualBonusILS: Math.max(0, Number(e.target.value)),
-                })
-              }
-              placeholder="0"
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
-            />
-            <span className="mt-1 block text-xs text-slate-500">
-              {isHe
-                ? 'נוסף להכנסה השנתית מעבר לשכר החודשי × 12 לצורך חישוב מדויק של מדרגת המס ומס היסף.'
-                : 'Added on top of monthly salary × 12 for more accurate marginal tax bracket and Mas Yesef estimates.'}
-            </span>
-          </label>
-        </div>
+                      <label className="block text-sm">
+                        <span className="font-medium text-slate-700">
+                          {isHe ? 'חודש שינוי (x)' : 'Raise Month (x)'}
+                        </span>
+                        <select
+                          value={raiseMonth}
+                          onChange={(e) =>
+                            onUpdateSalary({
+                              ...state.salary,
+                              raiseEffectiveMonth: Number(e.target.value),
+                            })
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                        >
+                          {monthNames.slice(1).map((name, idx) => (
+                            <option key={name} value={idx + 2}>
+                              {idx + 2} · {name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
 
-        {/* Mid-Year Salary Raise */}
-        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <label className="flex cursor-pointer items-center justify-between gap-3">
-            <div>
-              <span className="block text-sm font-medium text-slate-800">
-                {isHe ? 'העלאת שכר במהלך השנה (אופציונלי)' : 'Salary Raise During the Year (optional)'}
-              </span>
-              <span className="block text-xs text-slate-500">
-                {isHe
-                  ? 'חשב את ההכנסה השנתית לפי שכר קודם לפני חודש ההעלאה ושכר חדש החל ממנו.'
-                  : 'Splits annual income between your previous salary and your raised salary starting from the effective month.'}
-              </span>
-            </div>
-            <input
-              type="checkbox"
-              checked={hasRaise}
-              onChange={(e) => toggleRaise(e.target.checked)}
-              className="h-4 w-4 shrink-0 rounded accent-indigo-600"
-            />
-          </label>
+                      <label className="block text-sm">
+                        <span className="font-medium text-slate-700">
+                          {isHe
+                            ? `חודשים ${raiseMonth}–${rangeEndMonth} (${monthNames[raiseMonth - 1]}–${monthNames[rangeEndMonth - 1]})`
+                            : `Months ${raiseMonth}–${rangeEndMonth} (${monthNames[raiseMonth - 1]}–${monthNames[rangeEndMonth - 1]})`}
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          step={500}
+                          value={
+                            state.salary.raiseNewMonthlyGrossILS ??
+                            state.salary.monthlyGrossSalaryILS
+                          }
+                          onChange={(e) =>
+                            onUpdateSalary({
+                              ...state.salary,
+                              raiseNewMonthlyGrossILS: Math.max(0, Number(e.target.value)),
+                            })
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
+                        />
+                      </label>
+                    </div>
+                  </div>
+                )}
 
-          {hasRaise && (
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">
-                  {isHe ? 'שכר ברוטו חדש (₪ / חודש)' : 'New Monthly Gross Salary (₪)'}
-                </span>
-                <input
-                  type="number"
-                  min={0}
-                  step={500}
-                  value={state.salary.raiseNewMonthlyGrossILS ?? state.salary.monthlyGrossSalaryILS}
-                  onChange={(e) =>
-                    onUpdateSalary({
-                      ...state.salary,
-                      raiseNewMonthlyGrossILS: Math.max(0, Number(e.target.value)),
-                    })
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
-                />
-              </label>
+                <label className="block text-sm">
+                  <span className="font-medium text-slate-700">{t.settings.creditPoints}</span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={0.25}
+                    value={state.salary.creditPoints}
+                    onChange={(e) =>
+                      onUpdateSalary({
+                        ...state.salary,
+                        creditPoints: Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+                  />
+                  <span className="mt-1 block text-xs text-slate-500">{t.settings.creditHint}</span>
+                </label>
 
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">
-                  {isHe ? 'החל מחודש' : 'Effective Month'}
-                </span>
-                <select
-                  value={state.salary.raiseEffectiveMonth ?? 7}
-                  onChange={(e) =>
-                    onUpdateSalary({
-                      ...state.salary,
-                      raiseEffectiveMonth: Number(e.target.value),
-                    })
-                  }
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                >
-                  {monthNames.map((name, idx) => (
-                    <option key={name} value={idx + 1}>
-                      {idx + 1} · {name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-          )}
-        </div>
+                {/* Optional Annual Bonus directly in Salary Profile */}
+                <label className={`block text-sm ${hasRaise ? '' : 'sm:col-span-2'}`}>
+                  <span className="font-medium text-slate-700">
+                    {isHe ? 'בונוסים שנתיים (₪ — אופציונלי)' : 'Annual Bonuses (₪ — optional)'}
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step={1000}
+                    value={state.salary.annualBonusILS}
+                    onChange={(e) =>
+                      onUpdateSalary({
+                        ...state.salary,
+                        annualBonusILS: Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    placeholder="0"
+                    className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+                  />
+                  <span className="mt-1 block text-xs text-slate-500">
+                    {isHe
+                      ? 'נוסף להכנסה השנתית מעבר לשכר החודשי × 12 לצורך חישוב מדויק של מדרגת המס ומס היסף.'
+                      : 'Added on top of monthly salary × 12 for more accurate marginal tax bracket and Mas Yesef estimates.'}
+                  </span>
+                </label>
+              </div>
+
+              {/* Mid-Year Salary Raise Toggle */}
+              <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3">
+                  <div>
+                    <span className="block text-sm font-medium text-slate-800">
+                      {isHe
+                        ? 'העלאת שכר במהלך השנה (אופציונלי)'
+                        : 'Salary Raise During the Year (optional)'}
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      {isHe
+                        ? 'החלף את השכר החודשי בשני טווחי חודשים (לפני השינוי ואחריו).'
+                        : 'Replaces the single monthly salary with two month ranges (before and from the raise month).'}
+                    </span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={hasRaise}
+                    onChange={(e) => toggleRaise(e.target.checked)}
+                    className="h-4 w-4 shrink-0 rounded accent-indigo-600"
+                  />
+                </label>
+              </div>
+            </>
+          );
+        })()}
 
         {/* Expandable Advanced income */}
         <button
