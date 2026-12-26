@@ -77,7 +77,7 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <button
           onClick={() => downloadJsonBackup(state)}
-          className="group flex items-start gap-4 rounded-2xl border border-indigo-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-md dark:border-indigo-500/35 dark:hover:border-indigo-400/70"
+          className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-md dark:hover:border-indigo-400/70"
         >
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white dark:bg-indigo-500/20 dark:text-indigo-300 dark:group-hover:bg-indigo-500 dark:group-hover:text-white">
             <Download className="h-5 w-5" />
