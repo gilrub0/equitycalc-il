@@ -146,3 +146,82 @@ export async function fetch30DayAvgBeforeGrant(
     tradingDaysUsed: last30.length,
   };
 }
+
+export interface DailyHistoryResult {
+  ticker: string;
+  /** Map of YYYY-MM-DD (UTC trading date) -> closing price in USD */
+  closesByDate: Record<string, number>;
+  source: 'live' | 'none';
+}
+
+const historyCache = new Map<string, DailyHistoryResult>();
+
+/**
+ * Fetches daily closing prices for a ticker between startDateISO and endDateISO (inclusive).
+ * Results are cached in memory per session so switching tabs/currencies is instant.
+ */
+export async function fetchDailyHistory(
+  ticker: string,
+  startDateISO: string,
+  endDateISO: string,
+  proxyUrl?: string
+): Promise<DailyHistoryResult> {
+  const sym = ticker.trim().toUpperCase();
+  if (!sym || !startDateISO || !endDateISO) {
+    return { ticker: sym, closesByDate: {}, source: 'none' };
+  }
+
+  const cacheKey = `${sym}|${startDateISO}|${endDateISO}|${proxyUrl ?? ''}`;
+  const cached = historyCache.get(cacheKey);
+  if (cached) return cached;
+
+  const startMs = new Date(`${startDateISO}T00:00:00Z`).getTime();
+  const endMs = new Date(`${endDateISO}T23:59:59Z`).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs < startMs) {
+    return { ticker: sym, closesByDate: {}, source: 'none' };
+  }
+
+  // Fetch a few extra days prior so we can carry forward a price on day 1 if it's a weekend/holiday
+  const period1 = Math.floor(startMs / 1000) - 10 * 86400;
+  const period2 = Math.floor(endMs / 1000) + 86400;
+
+  const data = (await fetchYahooChart(
+    `${encodeURIComponent(sym)}?period1=${period1}&period2=${period2}&interval=1d`,
+    proxyUrl,
+    10000
+  )) as {
+    chart?: {
+      result?: Array<{
+        timestamp?: number[];
+        indicators?: {
+          quote?: Array<{ close?: Array<number | null> }>;
+        };
+      }>;
+    };
+  } | null;
+
+  const result = data?.chart?.result?.[0];
+  const timestamps = result?.timestamp ?? [];
+  const closes = result?.indicators?.quote?.[0]?.close ?? [];
+
+  const closesByDate: Record<string, number> = {};
+  for (let i = 0; i < closes.length; i++) {
+    const c = closes[i];
+    const ts = timestamps[i];
+    if (typeof c === 'number' && Number.isFinite(c) && c > 0 && typeof ts === 'number') {
+      const dateISO = new Date(ts * 1000).toISOString().slice(0, 10);
+      closesByDate[dateISO] = Number(c.toFixed(4));
+    }
+  }
+
+  const out: DailyHistoryResult = {
+    ticker: sym,
+    closesByDate,
+    source: Object.keys(closesByDate).length > 0 ? 'live' : 'none',
+  };
+  if (out.source === 'live') {
+    historyCache.set(cacheKey, out);
+  }
+  return out;
+}
+

@@ -1,5 +1,6 @@
 import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Wallet } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { PortfolioValueChart } from '../components/PortfolioValueChart';
 import {
   calculateEsppFromUnits,
   calculateRsuSaleTax,
@@ -211,6 +212,9 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </p>
         </div>
       </div>
+
+      {/* Daily Historical Portfolio Value Chart */}
+      <PortfolioValueChart state={state} fxRate={fxRate} />
 
       {/* Charts + Optimization Card */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
