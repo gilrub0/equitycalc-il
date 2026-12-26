@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Info, Save, Trash2 } from 'lucide-react';
+import { Info, Loader2, RefreshCw, Save, Trash2 } from 'lucide-react';
 import { calculateEsppFromUnits } from '../engine/taxEngine';
 import type { AppState, EsppLot } from '../engine/types';
+import { lookupTickerQuote } from '../services/stockService';
 import { formatDate, formatILS, formatMoney, formatPct, formatUSD } from '../utils/format';
 
 interface EsppPageProps {
@@ -31,13 +32,31 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
   const [unitsBought, setUnitsBought] = useState(0);
   const [purchasePriceUSD, setPurchasePriceUSD] = useState(0);
   const [purchaseDateFMVUSD, setPurchaseDateFMVUSD] = useState(0);
-  const [offeringStartFMVUSD, setOfferingStartFMVUSD] = useState(0);
   const [salePriceUSD, setSalePriceUSD] = useState(0);
+  const [fetchingPrice, setFetchingPrice] = useState(false);
+
+  const handleFetchCurrentPrice = async (symOverride?: string) => {
+    const sym = (symOverride ?? ticker).trim().toUpperCase();
+    if (!sym) return;
+
+    // Instant prepopulate if we already have this ticker in RSU grants
+    const knownGrant = state.rsuGrants.find((g) => g.ticker.toUpperCase() === sym && g.currentPriceUSD > 0);
+    if (knownGrant && salePriceUSD === 0) {
+      setSalePriceUSD(knownGrant.currentPriceUSD);
+    }
+
+    setFetchingPrice(true);
+    const quote = await lookupTickerQuote(sym, state.stockProxyUrl);
+    if (quote.currentPriceUSD !== null) {
+      setSalePriceUSD(quote.currentPriceUSD);
+    }
+    setFetchingPrice(false);
+  };
 
   const labels = isHe
     ? {
         title: 'תוכנית ESPP וסימולטור',
-        subtitle: 'מעקב לפי כמות מניות ומחיר רכישה · אם הוזן מחיר פתיחה, ההטבה הפירותית מחושבת לפיו',
+        subtitle: 'מעקב לפי כמות מניות ומחיר רכישה · ההטבה הפירותית מחושבת מול מחיר השוק ברכישה',
         formTitle: 'פרטי רכישה',
         save: 'שמור',
         ticker: 'טיקר',
@@ -47,10 +66,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         paidPrice: 'מחיר רכישה למניה ($)',
         paidPriceInfo: 'המחיר בפועל ששילמת למניה (אחרי הנחת ה-ESPP).',
         purchaseFMV: 'מחיר שוק ברכישה ($)',
-        purchaseFMVInfo: 'שווי השוק ההוגן (FMV) של המניה ביום שבו בוצעה הרכישה.',
-        startFMV: 'מחיר פתיחה ($ — אופציונלי)',
-        startFMVInfo:
-          'אם הוזן ערך גדול מ-0, מס ההכנסה על הטבת העובד יחושב מול מחיר זה במקום מול מחיר השוק ברכישה.',
+        purchaseFMVInfo: 'שווי השוק ההוגן (FMV) של המניה ביום שבו בוצעה הרכישה. משמש כבסיס לחישוב מס ההטבה הפירותית.',
         salePrice: 'מחיר מכירה משוער ($)',
         salePriceInfo: 'המחיר שבו תרצה להדמות מכירה (נוכחי או עתידי).',
         resultTitle: 'פירוט מיסוי ישראלי',
@@ -73,12 +89,11 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         noLots: 'אין עדיין מנות ESPP שמורות. הזן פרטים למעלה ולחץ על שמור.',
         date: 'תאריך',
         delete: 'מחק',
-        baseStart: 'לפי מחיר פתיחה',
         basePurchase: 'לפי מחיר רכישה',
       }
     : {
         title: 'ESPP Plans & Calculator',
-        subtitle: 'Track actual units bought & price paid · Setting Offering Start FMV uses it as the employee benefit tax base',
+        subtitle: 'Track actual units bought & price paid · Employee benefit taxed against Purchase Date FMV',
         formTitle: 'Purchase Details',
         save: 'Save',
         ticker: 'Ticker',
@@ -88,10 +103,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         paidPrice: 'Purchase Price / Share ($)',
         paidPriceInfo: 'The actual discounted price per share you paid.',
         purchaseFMV: 'Purchase Date FMV ($)',
-        purchaseFMVInfo: 'Fair market value (closing price) of the stock on the purchase date.',
-        startFMV: 'Offering Start FMV ($ — optional)',
-        startFMVInfo:
-          'When set (> 0), the employee benefit (ordinary income tax) is calculated against this price instead of the Purchase Date FMV.',
+        purchaseFMVInfo: 'Fair market value (closing price) of the stock on the purchase date. Used as the base for employee benefit tax.',
         salePrice: 'Simulated Sale Price ($)',
         salePriceInfo: 'Target or current market price per share to simulate selling at.',
         resultTitle: 'Israeli Tax Breakdown',
@@ -114,7 +126,6 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         noLots: 'No saved ESPP lots yet. Enter your purchase details above and click Save.',
         date: 'Date',
         delete: 'Delete',
-        baseStart: 'Offering Start FMV',
         basePurchase: 'Purchase Date FMV',
       };
 
@@ -124,7 +135,6 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
     unitsBought,
     purchasePriceUSD,
     purchaseDateFMVUSD,
-    offeringStartFMVUSD,
     salePriceUSD: effectiveSalePrice,
     fxAtPurchase: fxRate,
     fxAtSale: fxRate,
@@ -136,7 +146,6 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
     unitsBought,
     purchasePriceUSD,
     purchaseDateFMVUSD,
-    offeringStartFMVUSD,
     salePriceUSD: purchaseDateFMVUSD,
     fxAtPurchase: fxRate,
     fxAtSale: fxRate,
@@ -148,7 +157,6 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
     unitsBought,
     purchasePriceUSD,
     purchaseDateFMVUSD,
-    offeringStartFMVUSD,
     salePriceUSD: purchaseDateFMVUSD * 1.1,
     fxAtPurchase: fxRate,
     fxAtSale: fxRate,
@@ -168,8 +176,8 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
       monthlySalarySnapshotILS: state.salary.monthlyGrossSalaryILS,
       contributionPct: 0,
       discountRate: 0,
-      hasLookback: offeringStartFMVUSD > 0,
-      offeringStartFMVUSD: Math.max(0, offeringStartFMVUSD),
+      hasLookback: false,
+      offeringStartFMVUSD: 0,
       purchaseDateFMVUSD: Math.max(0, purchaseDateFMVUSD),
       currentPriceUSD: Math.max(0, effectiveSalePrice),
       fxAtPurchase: fxRate,
@@ -210,6 +218,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
                 type="text"
                 value={ticker}
                 onChange={(e) => setTicker(e.target.value.toUpperCase())}
+                onBlur={() => void handleFetchCurrentPrice()}
                 placeholder="NTAP"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase focus:border-teal-500 focus:outline-none"
               />
@@ -251,31 +260,33 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
               />
             </label>
 
-            <label className="block text-sm">
-              <LabelWithInfo label={labels.startFMV} tooltip={labels.startFMVInfo} />
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={offeringStartFMVUSD}
-                onChange={(e) => setOfferingStartFMVUSD(Math.max(0, Number(e.target.value) || 0))}
-                placeholder="0.00"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
-              />
-            </label>
-
-            <label className="block text-sm">
+            <div className="block text-sm sm:col-span-2">
               <LabelWithInfo label={labels.salePrice} tooltip={labels.salePriceInfo} />
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={salePriceUSD}
-                onChange={(e) => setSalePriceUSD(Math.max(0, Number(e.target.value) || 0))}
-                placeholder={purchaseDateFMVUSD > 0 ? String(purchaseDateFMVUSD) : '0.00'}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
-              />
-            </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={salePriceUSD}
+                  onChange={(e) => setSalePriceUSD(Math.max(0, Number(e.target.value) || 0))}
+                  placeholder={purchaseDateFMVUSD > 0 ? String(purchaseDateFMVUSD) : '0.00'}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleFetchCurrentPrice()}
+                  disabled={!ticker.trim() || fetchingPrice}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {fetchingPrice ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  {isHe ? 'מחיר נוכחי' : 'Current'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -299,9 +310,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
                 <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
                   {formatUSD(sim.basePriceUSD, 2)}
                 </p>
-                <p className="text-[11px] text-slate-500">
-                  {offeringStartFMVUSD > 0 ? labels.baseStart : labels.basePurchase}
-                </p>
+                <p className="text-[11px] text-slate-500">{labels.basePurchase}</p>
               </div>
               <div>
                 <p className="text-xs text-slate-500">{labels.discountOrdinary}</p>
