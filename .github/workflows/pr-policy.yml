@@ -1,0 +1,73 @@
+name: PR Policy Check
+
+on:
+  pull_request:
+    branches:
+      - main
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  verify-issue-branch:
+    name: verify-issue-branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch name contains a valid issue ID
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const branch = context.payload.pull_request.head.ref;
+            console.log(`Checking PR branch: ${branch}`);
+
+            // Match issue IDs such as:
+            //   123-fix-bug, issue-123, feat/123-title, fix/#123-thing, bugfix/issue_123
+            const matches = [...branch.matchAll(/(?:^|[\/_-]|issue[-_#]?|#)(\d+)(?=$|[\/_-])/gi)];
+            const candidateIds = [...new Set(matches.map((m) => Number(m[1])).filter((n) => n > 0))];
+
+            if (candidateIds.length === 0) {
+              core.setFailed(
+                `Branch name "${branch}" must include an issue ID (for example: "feat/12-add-feature" or "fix/issue-12-bug"). ` +
+                `Please open an issue first and rename/recreate your branch with its ID.`
+              );
+              return;
+            }
+
+            let validIssue = null;
+            for (const issueNumber of candidateIds) {
+              try {
+                const { data } = await github.rest.issues.get({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                });
+                // The Issues API also returns PRs; ensure it is an actual issue.
+                if (!data.pull_request) {
+                  validIssue = data;
+                  break;
+                }
+              } catch (err) {
+                if (err.status !== 404) {
+                  throw err;
+                }
+              }
+            }
+
+            if (!validIssue) {
+              core.setFailed(
+                `No existing issue found for ID(s) [${candidateIds.join(', ')}] referenced in branch "${branch}". ` +
+                `Please create the issue first in ${context.repo.owner}/${context.repo.repo}.`
+              );
+              return;
+            }
+
+            core.info(
+              `OK: Branch "${branch}" references valid issue #${validIssue.number}: "${validIssue.title}" (${validIssue.state}).`
+            );
