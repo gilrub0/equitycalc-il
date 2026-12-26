@@ -253,6 +253,9 @@ export function App() {
               onUpdateFx={handleUpdateFx}
               onRefreshFx={() => void refreshLiveFx()}
               onUpdateTaxConfig={handleUpdateTaxConfig}
+              onUpdateStockProxyUrl={(stockProxyUrl) =>
+                setState((prev) => ({ ...prev, stockProxyUrl }))
+              }
             />
           )}
           {activeTab === 'backup' && (

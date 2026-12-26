@@ -12,6 +12,7 @@ interface SettingsPageProps {
   onUpdateFx: (fx: Partial<FxState>) => void;
   onRefreshFx: () => void;
   onUpdateTaxConfig: (cfg: TaxConfig) => void;
+  onUpdateStockProxyUrl: (url: string) => void;
 }
 
 export function SettingsPage({
@@ -21,6 +22,7 @@ export function SettingsPage({
   onUpdateFx,
   onRefreshFx,
   onUpdateTaxConfig,
+  onUpdateStockProxyUrl,
 }: SettingsPageProps) {
   const t = getTranslations(state.language);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -191,6 +193,28 @@ export function SettingsPage({
             </span>
           </div>
         </div>
+      </div>
+
+      {/* Optional Stock Price Proxy (for live quotes & 30-day average) */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+        <h2 className="text-base font-semibold text-slate-900">
+          {state.language === 'he'
+            ? 'פרוקסי למחירי מניות (אופציונלי)'
+            : 'Stock Price Proxy (Optional)'}
+        </h2>
+        <p className="mt-1 text-xs text-slate-500">
+          {state.language === 'he'
+            ? 'הזן כתובת של Cloudflare Worker משלך כדי לשלוף אוטומטית מחיר נוכחי וממוצע 30 יום מ-Yahoo Finance ללא שגיאות CORS. כשריק — שם החברה נלקח מהרשימה המובנית והמחירים מוזנים ידנית.'
+            : 'Paste your own free Cloudflare Worker URL (see cloudflare-worker/yahoo-proxy.js in the repo) to auto-fetch live stock prices & 30-day averages without CORS errors. When empty, company names fill from the built-in directory with zero failed requests.'}
+        </p>
+        <input
+          type="url"
+          dir="ltr"
+          value={state.stockProxyUrl ?? ''}
+          onChange={(e) => onUpdateStockProxyUrl(e.target.value)}
+          placeholder="https://your-worker.workers.dev"
+          className="mt-3 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+        />
       </div>
 
       {/* 2026 Israeli Tax Brackets */}

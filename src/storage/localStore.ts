@@ -26,6 +26,7 @@ export function loadAppState(): AppState {
       currency: parsed.currency === 'USD' ? 'USD' : 'ILS',
       defaultWithdrawalFeeUSD:
         typeof parsed.defaultWithdrawalFeeUSD === 'number' ? parsed.defaultWithdrawalFeeUSD : 25,
+      stockProxyUrl: typeof parsed.stockProxyUrl === 'string' ? parsed.stockProxyUrl : '',
       salary: {
         monthlyGrossSalaryILS:
           typeof parsed.salary?.monthlyGrossSalaryILS === 'number'

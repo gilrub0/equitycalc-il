@@ -1,8 +1,12 @@
 /**
- * Stock ticker lookup service (browser-safe, no API key required).
- * Uses an instant built-in dictionary of common tech/Israeli tickers for company names,
- * plus Yahoo Finance /v8/finance/chart/ (direct + CORS proxy fallbacks) for live price
- * and exact 30-trading-day average prior to a grant date.
+ * Stock ticker lookup service (browser-safe, zero CORS errors).
+ *
+ * Yahoo Finance lacks CORS headers for static sites (like GitHub Pages), and free
+ * public CORS proxies (corsproxy.io, allorigins.win) routinely return 403/500.
+ * - Company name auto-fills instantaneously from the built-in KNOWN_COMPANIES dictionary.
+ * - Live current price & 30-day average before grant date fetch cleanly when an optional
+ *   personal CORS proxy URL (e.g. the free 18-line Cloudflare Worker in
+ *   cloudflare-worker/yahoo-proxy.js) is configured in Settings.
  */
 
 export const KNOWN_COMPANIES: Record<string, string> = {
@@ -11,22 +15,32 @@ export const KNOWN_COMPANIES: Record<string, string> = {
   ADBE: 'Adobe Inc.',
   AMD: 'Advanced Micro Devices',
   AMZN: 'Amazon.com, Inc.',
+  ANET: 'Arista Networks',
+  ASML: 'ASML Holding',
   AVGO: 'Broadcom Inc.',
+  CFLT: 'Confluent, Inc.',
   CHKP: 'Check Point Software',
   COIN: 'Coinbase Global, Inc.',
   CRM: 'Salesforce, Inc.',
   CRWD: 'CrowdStrike Holdings',
+  CSCO: 'Cisco Systems, Inc.',
   CYBR: 'CyberArk Software',
   DDOG: 'Datadog, Inc.',
   DOCU: 'DocuSign, Inc.',
+  DUOL: 'Duolingo, Inc.',
+  ESTC: 'Elastic N.V.',
   FIVN: 'Five9, Inc.',
+  FTNT: 'Fortinet, Inc.',
   GLBE: 'Global-e Online',
   GOOG: 'Alphabet Inc.',
   GOOGL: 'Alphabet Inc.',
+  GTLB: 'GitLab Inc.',
   HUBS: 'HubSpot, Inc.',
   IBM: 'IBM Corporation',
   INTC: 'Intel Corporation',
   INTU: 'Intuit Inc.',
+  IOT: 'Samsara Inc.',
+  KVYO: 'Klaviyo, Inc.',
   LYFT: 'Lyft, Inc.',
   MDB: 'MongoDB, Inc.',
   META: 'Meta Platforms, Inc.',
@@ -36,6 +50,7 @@ export const KNOWN_COMPANIES: Record<string, string> = {
   NET: 'Cloudflare, Inc.',
   NFLX: 'Netflix, Inc.',
   NOW: 'ServiceNow, Inc.',
+  NTAP: 'NetApp, Inc.',
   NVDA: 'NVIDIA Corporation',
   OKTA: 'Okta, Inc.',
   ORCL: 'Oracle Corporation',
@@ -44,7 +59,9 @@ export const KNOWN_COMPANIES: Record<string, string> = {
   PYPL: 'PayPal Holdings, Inc.',
   QCOM: 'Qualcomm Incorporated',
   RBLX: 'Roblox Corporation',
+  RIVN: 'Rivian Automotive',
   S: 'SentinelOne, Inc.',
+  SAP: 'SAP SE',
   SHOP: 'Shopify Inc.',
   SNAP: 'Snap Inc.',
   SNOW: 'Snowflake Inc.',
@@ -52,7 +69,9 @@ export const KNOWN_COMPANIES: Record<string, string> = {
   TSLA: 'Tesla, Inc.',
   TSM: 'TSMC',
   TTD: 'The Trade Desk',
+  TWLO: 'Twilio Inc.',
   UBER: 'Uber Technologies',
+  VEEV: 'Veeva Systems Inc.',
   WDAY: 'Workday, Inc.',
   WIX: 'Wix.com Ltd.',
   ZS: 'Zscaler, Inc.',
@@ -70,30 +89,33 @@ export interface Avg30Result {
   tradingDaysUsed: number;
 }
 
-async function fetchYahooChart(pathWithQuery: string, timeoutMs = 6000): Promise<unknown | null> {
-  const target = `https://query1.finance.yahoo.com/v8/finance/chart/${pathWithQuery}`;
-  // Never call query1.finance.yahoo.com directly from a browser (it lacks CORS headers).
-  // Use CORS-enabled proxy endpoints instead and fall back gracefully on failure.
-  const candidates = [
-    `https://corsproxy.io/?url=${encodeURIComponent(target)}`,
-    `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
-  ];
+async function fetchYahooChart(
+  pathWithQuery: string,
+  proxyUrl?: string,
+  timeoutMs = 7000
+): Promise<unknown | null> {
+  const cleanProxy = proxyUrl?.trim().replace(/\/+$/, '');
+  if (!cleanProxy) {
+    // Skip network calls when no CORS proxy is configured to avoid 403/500/CORS errors.
+    return null;
+  }
 
-  for (const url of candidates) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, { signal: controller.signal });
-      if (!res.ok) continue;
-      const json = await res.json();
-      if (json && typeof json === 'object' && 'chart' in json) {
-        return json;
-      }
-    } catch {
-      // try next candidate
-    } finally {
-      clearTimeout(timer);
+  const sep = cleanProxy.includes('?') ? '&' : '?';
+  const url = `${cleanProxy}${sep}path=${encodeURIComponent(pathWithQuery)}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json && typeof json === 'object' && 'chart' in json) {
+      return json;
     }
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
   return null;
 }
@@ -105,14 +127,20 @@ export function getKnownCompanyName(ticker: string): string | null {
 
 /**
  * Fetches company name and current stock price for a ticker.
- * Always falls back gracefully to KNOWN_COMPANIES if network/CORS blocks live lookup.
+ * Instant built-in directory match works offline with zero CORS errors.
  */
-export async function lookupTickerQuote(ticker: string): Promise<TickerQuoteResult> {
+export async function lookupTickerQuote(
+  ticker: string,
+  proxyUrl?: string
+): Promise<TickerQuoteResult> {
   const sym = ticker.trim().toUpperCase();
   if (!sym) return { ticker: '', companyName: null, currentPriceUSD: null, source: 'none' };
 
   const knownName = getKnownCompanyName(sym);
-  const data = (await fetchYahooChart(`${encodeURIComponent(sym)}?range=5d&interval=1d`)) as {
+  const data = (await fetchYahooChart(
+    `${encodeURIComponent(sym)}?range=5d&interval=1d`,
+    proxyUrl
+  )) as {
     chart?: {
       result?: Array<{
         meta?: {
@@ -152,7 +180,8 @@ export async function lookupTickerQuote(ticker: string): Promise<TickerQuoteResu
  */
 export async function fetch30DayAvgBeforeGrant(
   ticker: string,
-  grantDateISO: string
+  grantDateISO: string,
+  proxyUrl?: string
 ): Promise<Avg30Result> {
   const sym = ticker.trim().toUpperCase();
   if (!sym || !grantDateISO) return { avgPriceUSD: null, tradingDaysUsed: 0 };
@@ -160,12 +189,12 @@ export async function fetch30DayAvgBeforeGrant(
   const grantTime = new Date(`${grantDateISO}T00:00:00Z`).getTime();
   if (Number.isNaN(grantTime)) return { avgPriceUSD: null, tradingDaysUsed: 0 };
 
-  // Fetch 75 calendar days prior to grant date to guarantee >= 30 trading days
   const period2 = Math.floor(grantTime / 1000);
   const period1 = period2 - 75 * 86400;
 
   const data = (await fetchYahooChart(
-    `${encodeURIComponent(sym)}?period1=${period1}&period2=${period2}&interval=1d`
+    `${encodeURIComponent(sym)}?period1=${period1}&period2=${period2}&interval=1d`,
+    proxyUrl
   )) as {
     chart?: {
       result?: Array<{

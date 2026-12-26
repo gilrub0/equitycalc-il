@@ -143,6 +143,7 @@ export interface AppState {
   language: Language;
   currency: DisplayCurrency;
   defaultWithdrawalFeeUSD: number;
+  stockProxyUrl?: string;
   salary: SalaryProfile;
   taxConfig: TaxConfig;
   fx: FxState;
