@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@layer base {
+  html {
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  body {
+    background-color: #f8fafc;
+    color: #0f172a;
+    margin: 0;
+  }
+
+  /* Smooth slider styling */
+  input[type='range'] {
+    accent-color: #4f46e5;
+  }
+
+  /* Tabular numbers for financial alignment + bidi isolation for currency/signs */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    unicode-bidi: isolate;
+    direction: ltr;
+  }
+}

@@ -1,0 +1,287 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  Briefcase,
+  Calculator,
+  HardDrive,
+  Languages,
+  LayoutDashboard,
+  RefreshCw,
+  SlidersHorizontal,
+  TrendingUp,
+} from 'lucide-react';
+import { getActiveFxRate } from './engine/taxEngine';
+import type { AppState, EsppLot, FxState, RsuGrant, SalaryProfile, TaxConfig } from './engine/types';
+import { getTranslations } from './i18n/translations';
+import { BackupPage } from './pages/BackupPage';
+import { EsppPage } from './pages/EsppPage';
+import { OverviewPage } from './pages/OverviewPage';
+import { RsuPage } from './pages/RsuPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { SimulatorPage } from './pages/SimulatorPage';
+import { fetchLiveUsdIlsRate } from './services/fxService';
+import { loadAppState, saveAppState } from './storage/localStore';
+
+type Tab = 'overview' | 'rsu' | 'espp' | 'simulator' | 'settings' | 'backup';
+
+export function App() {
+  const [state, setState] = useState<AppState>(() => loadAppState());
+  const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const t = getTranslations(state.language);
+
+  const activeFxRate = getActiveFxRate(
+    state.fx.overrideEnabled,
+    state.fx.overrideRate,
+    state.fx.liveRate
+  );
+
+  // Apply RTL/LTR and lang attribute to <html>
+  useEffect(() => {
+    document.documentElement.dir = state.language === 'he' ? 'rtl' : 'ltr';
+    document.documentElement.lang = state.language;
+  }, [state.language]);
+
+  // Persist to localStorage automatically
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      saveAppState(state);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [state]);
+
+  const refreshLiveFx = useCallback(async () => {
+    setState((prev) => ({
+      ...prev,
+      fx: { ...prev.fx, fetchStatus: 'loading' },
+    }));
+    const rate = await fetchLiveUsdIlsRate();
+    setState((prev) => ({
+      ...prev,
+      fx: {
+        ...prev.fx,
+        liveRate: rate ?? prev.fx.liveRate,
+        lastFetchedISO: rate ? new Date().toISOString() : prev.fx.lastFetchedISO,
+        fetchStatus: rate ? 'ok' : 'error',
+      },
+    }));
+  }, []);
+
+  // Fetch live USD/ILS rate once on mount
+  useEffect(() => {
+    void refreshLiveFx();
+  }, [refreshLiveFx]);
+
+  const navItems: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
+    { id: 'overview', label: t.nav.overview, icon: LayoutDashboard },
+    { id: 'rsu', label: t.nav.rsu, icon: TrendingUp },
+    { id: 'espp', label: t.nav.espp, icon: Briefcase },
+    { id: 'simulator', label: t.nav.simulator, icon: Calculator },
+    { id: 'settings', label: t.nav.settings, icon: SlidersHorizontal },
+    { id: 'backup', label: t.nav.backup, icon: HardDrive },
+  ];
+
+  const handleAddGrant = (grant: RsuGrant) =>
+    setState((prev) => ({ ...prev, rsuGrants: [grant, ...prev.rsuGrants] }));
+
+  const handleUpdateGrant = (grant: RsuGrant) =>
+    setState((prev) => ({
+      ...prev,
+      rsuGrants: prev.rsuGrants.map((g) => (g.id === grant.id ? grant : g)),
+    }));
+
+  const handleDeleteGrant = (id: string) =>
+    setState((prev) => ({
+      ...prev,
+      rsuGrants: prev.rsuGrants.filter((g) => g.id !== id),
+    }));
+
+  const handleAddLot = (lot: EsppLot) =>
+    setState((prev) => ({ ...prev, esppLots: [lot, ...prev.esppLots] }));
+
+  const handleDeleteLot = (id: string) =>
+    setState((prev) => ({
+      ...prev,
+      esppLots: prev.esppLots.filter((l) => l.id !== id),
+    }));
+
+  const handleUpdateSalary = (salary: SalaryProfile) =>
+    setState((prev) => ({ ...prev, salary }));
+
+  const handleUpdateFx = (fxPatch: Partial<FxState>) =>
+    setState((prev) => ({ ...prev, fx: { ...prev.fx, ...fxPatch } }));
+
+  const handleUpdateTaxConfig = (taxConfig: TaxConfig) =>
+    setState((prev) => ({ ...prev, taxConfig }));
+
+  return (
+    <div className="flex min-h-screen bg-slate-50 text-slate-900">
+      {/* Desktop Sidebar */}
+      <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:flex lg:flex-col">
+        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5">
+          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EquityCalc IL" className="h-9 w-9 rounded-xl shadow-xs" />
+          <div>
+            <p className="text-base font-bold leading-tight text-slate-900">{t.appName}</p>
+            <p className="text-xs text-slate-500">{t.appSubtitle}</p>
+          </div>
+        </div>
+
+        <nav className="flex-1 space-y-1 p-3">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                  active
+                    ? 'bg-indigo-50 text-indigo-700'
+                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <Icon className={`h-4 w-4 ${active ? 'text-indigo-600' : 'text-slate-400'}`} />
+                {item.label}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="border-t border-slate-100 p-4 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {t.header.savedLocally}
+          </div>
+          <p className="mt-1 text-slate-400">{t.header.installHint}</p>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EquityCalc IL" className="h-8 w-8 rounded-lg" />
+            <span className="text-sm font-bold text-slate-900">{t.appName}</span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 sm:ms-auto">
+            {/* FX Rate Status Pill */}
+            <button
+              onClick={() => void refreshLiveFx()}
+              title={t.header.refreshRate}
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition ${
+                state.fx.overrideEnabled
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                  : state.fx.fetchStatus === 'error'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              <RefreshCw
+                className={`h-3 w-3 ${state.fx.fetchStatus === 'loading' ? 'animate-spin' : ''}`}
+              />
+              <span>1$ = ₪{activeFxRate.toFixed(3)}</span>
+              {state.fx.overrideEnabled ? (
+                <span className="hidden sm:inline">· {t.header.overrideActive}</span>
+              ) : state.fx.fetchStatus === 'error' ? (
+                <span className="hidden sm:inline">· {t.header.rateUnavailable}</span>
+              ) : state.fx.liveRate ? (
+                <span className="hidden text-emerald-600 sm:inline">· {t.header.liveRate}</span>
+              ) : null}
+            </button>
+
+            {/* Currency Toggle */}
+            <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+              {(['ILS', 'USD'] as const).map((cur) => (
+                <button
+                  key={cur}
+                  onClick={() => setState((prev) => ({ ...prev, currency: cur }))}
+                  className={`rounded-full px-2.5 py-1 transition ${
+                    state.currency === cur
+                      ? 'bg-white text-slate-900 shadow-xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  {cur === 'ILS' ? '₪ ILS' : '$ USD'}
+                </button>
+              ))}
+            </div>
+
+            {/* Language Toggle */}
+            <button
+              onClick={() =>
+                setState((prev) => ({
+                  ...prev,
+                  language: prev.language === 'en' ? 'he' : 'en',
+                }))
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Languages className="h-3.5 w-3.5 text-indigo-600" />
+              {state.language === 'en' ? 'עברית' : 'EN'}
+            </button>
+          </div>
+        </header>
+
+        {/* Page Content */}
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-8">
+          {activeTab === 'overview' && (
+            <OverviewPage state={state} fxRate={activeFxRate} onNavigate={setActiveTab} />
+          )}
+          {activeTab === 'rsu' && (
+            <RsuPage
+              state={state}
+              fxRate={activeFxRate}
+              onAddGrant={handleAddGrant}
+              onUpdateGrant={handleUpdateGrant}
+              onDeleteGrant={handleDeleteGrant}
+            />
+          )}
+          {activeTab === 'espp' && (
+            <EsppPage
+              state={state}
+              fxRate={activeFxRate}
+              onAddLot={handleAddLot}
+              onDeleteLot={handleDeleteLot}
+            />
+          )}
+          {activeTab === 'simulator' && <SimulatorPage state={state} fxRate={activeFxRate} />}
+          {activeTab === 'settings' && (
+            <SettingsPage
+              state={state}
+              activeFxRate={activeFxRate}
+              onUpdateSalary={handleUpdateSalary}
+              onUpdateFx={handleUpdateFx}
+              onRefreshFx={() => void refreshLiveFx()}
+              onUpdateTaxConfig={handleUpdateTaxConfig}
+            />
+          )}
+          {activeTab === 'backup' && (
+            <BackupPage state={state} onReplaceState={(next) => setState(next)} />
+          )}
+        </main>
+      </div>
+
+      {/* Mobile Bottom Navigation (Android/Phone Friendly) */}
+      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-sm lg:hidden">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium transition ${
+                active ? 'text-indigo-600' : 'text-slate-500'
+              }`}
+            >
+              <Icon className="h-5 w-5" />
+              <span className="truncate max-w-[60px]">{item.label.split(' ')[0]}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+export default App;

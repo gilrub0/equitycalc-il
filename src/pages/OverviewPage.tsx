@@ -1,0 +1,372 @@
+import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Wallet } from 'lucide-react';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
+import { calculateEsppTax, calculateRsuSaleTax } from '../engine/taxEngine';
+import type { AppState, TaxBreakdownResult } from '../engine/types';
+import { getTranslations } from '../i18n/translations';
+import { formatDate, formatILS, formatMoney, formatPct, formatSecondaryMoney } from '../utils/format';
+
+interface OverviewPageProps {
+  state: AppState;
+  fxRate: number;
+  onNavigate: (tab: 'rsu' | 'espp' | 'simulator' | 'settings') => void;
+}
+
+export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
+  const t = getTranslations(state.language);
+  const todayISO = new Date().toISOString().slice(0, 10);
+
+  const rsuCalcs = state.rsuGrants.map((grant) => {
+    const nowTax = calculateRsuSaleTax({
+      grant,
+      sharesToSell: grant.vestedShares,
+      salePriceUSD: grant.currentPriceUSD,
+      fxRate,
+      saleDateISO: todayISO,
+      salary: state.salary,
+      config: state.taxConfig,
+    });
+    const waitTax =
+      grant.track === '102_capital_gains' && !nowTax.is102Qualified
+        ? calculateRsuSaleTax({
+            grant,
+            sharesToSell: grant.vestedShares,
+            salePriceUSD: grant.currentPriceUSD,
+            fxRate,
+            saleDateISO: todayISO,
+            salary: state.salary,
+            config: state.taxConfig,
+            force102Qualified: true,
+          })
+        : nowTax;
+    return { grant, nowTax, waitTax };
+  });
+
+  const esppCalcs = state.esppLots.map((lot) => {
+    const res = calculateEsppTax({
+      monthlySalaryILS: lot.monthlySalarySnapshotILS,
+      contributionPct: lot.contributionPct,
+      offeringMonths: lot.offeringMonths,
+      discountRate: lot.discountRate,
+      hasLookback: lot.hasLookback,
+      offeringStartFMVUSD: lot.offeringStartFMVUSD,
+      purchaseDateFMVUSD: lot.purchaseDateFMVUSD,
+      salePriceUSD: lot.currentPriceUSD,
+      fxAtPurchase: lot.fxAtPurchase,
+      fxAtSale: fxRate,
+      salary: state.salary,
+      config: state.taxConfig,
+    });
+    return { lot, res };
+  });
+
+  const totalGrossILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.grossProceedsILS, 0) +
+    esppCalcs.reduce((acc, e) => acc + e.res.grossSaleILS, 0);
+
+  const totalIncomeTaxILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.incomeTaxOnOrdinaryILS, 0) +
+    esppCalcs.reduce((acc, e) => acc + e.res.incomeTaxOnDiscountILS, 0);
+
+  const totalBlILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.bituachLeumiILS, 0) +
+    esppCalcs.reduce((acc, e) => acc + e.res.bituachLeumiILS, 0);
+
+  const totalCgtILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.capitalGainsTaxILS, 0) +
+    esppCalcs.reduce((acc, e) => acc + e.res.capitalGainsTaxILS, 0);
+
+  const totalMasYesefILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.masYesefILS, 0) +
+    esppCalcs.reduce((acc, e) => acc + e.res.masYesefILS, 0);
+
+  const totalTaxILS = totalIncomeTaxILS + totalBlILS + totalCgtILS + totalMasYesefILS;
+  const totalNetILS = Math.max(0, totalGrossILS - totalTaxILS);
+  const effectiveTaxPct = totalGrossILS > 0 ? (totalTaxILS / totalGrossILS) * 100 : 0;
+
+  const eligible102GrossILS = rsuCalcs
+    .filter((r) => r.nowTax.is102Qualified)
+    .reduce((acc, r) => acc + r.nowTax.grossProceedsILS, 0);
+
+  const totalWaitSavingsILS = rsuCalcs.reduce(
+    (acc, r) => acc + Math.max(0, r.waitTax.netTakeHomeILS - r.nowTax.netTakeHomeILS),
+    0
+  );
+
+  const chartData = [
+    { name: t.overview.netLabel, value: Math.round(totalNetILS), color: '#10B981' },
+    { name: t.overview.incomeTaxLabel, value: Math.round(totalIncomeTaxILS), color: '#F59E0B' },
+    { name: t.overview.cgtLabel, value: Math.round(totalCgtILS), color: '#4F46E5' },
+    { name: t.overview.blLabel, value: Math.round(totalBlILS), color: '#64748B' },
+    { name: t.overview.masYesefLabel, value: Math.round(totalMasYesefILS), color: '#EF4444' },
+  ].filter((d) => d.value > 0);
+
+  const renderStatusPill = (nowTax: TaxBreakdownResult, track: string) => {
+    if (track !== '102_capital_gains') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+          {t.overview.ordinaryTrack}
+        </span>
+      );
+    }
+    if (nowTax.is102Qualified) {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          {t.overview.eligible}
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-medium text-amber-700">
+        <Clock className="h-3.5 w-3.5" />
+        {t.overview.lockedPrefix} ({nowTax.monthsRemainingTo102} {t.overview.monthsLeft})
+      </span>
+    );
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Header row + salary chip */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t.overview.title}</h1>
+          <p className="mt-1 text-sm text-slate-500">{t.overview.subtitle}</p>
+        </div>
+        <button
+          onClick={() => onNavigate('settings')}
+          className="inline-flex items-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-700 shadow-xs transition hover:border-indigo-300 hover:bg-indigo-50/40"
+        >
+          <Wallet className="h-4 w-4 text-indigo-600" />
+          <span className="text-slate-500">{t.overview.salaryBanner}</span>
+          <span className="font-semibold text-slate-900 tabular-nums">
+            {formatILS(state.salary.monthlyGrossSalaryILS)}
+          </span>
+          <span className="text-xs font-medium text-indigo-600">{t.overview.editSalary}</span>
+        </button>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">{t.overview.grossValue}</p>
+          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+            {formatMoney(totalGrossILS, state.currency, fxRate)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {formatSecondaryMoney(totalGrossILS, state.currency, fxRate)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-emerald-200/70 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">{t.overview.netTakeHome}</p>
+          <p className="mt-2 text-2xl font-bold text-emerald-600 tabular-nums">
+            {formatMoney(totalNetILS, state.currency, fxRate)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {formatSecondaryMoney(totalNetILS, state.currency, fxRate)}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">{t.overview.taxBurden}</p>
+          <p className="mt-2 text-2xl font-bold text-amber-600 tabular-nums">
+            {formatPct(effectiveTaxPct)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {formatMoney(totalTaxILS, state.currency, fxRate)} · {t.overview.effectiveRate}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">{t.overview.eligible102}</p>
+          <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
+            {formatMoney(eligible102GrossILS, state.currency, fxRate)}
+          </p>
+          <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            {totalGrossILS > 0 ? formatPct((eligible102GrossILS / totalGrossILS) * 100) : '0%'}{' '}
+            {t.overview.ofPortfolio}
+          </p>
+        </div>
+      </div>
+
+      {/* Charts + Optimization Card */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs lg:col-span-2">
+          <h2 className="text-base font-semibold text-slate-900">{t.overview.chartTitle}</h2>
+          {chartData.length === 0 ? (
+            <div className="flex h-56 items-center justify-center text-sm text-slate-400">
+              {t.rsu.empty}
+            </div>
+          ) : (
+            <div className="mt-4 flex flex-col items-center gap-6 sm:flex-row">
+              <div className="h-52 w-52 shrink-0">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      dataKey="value"
+                      nameKey="name"
+                      innerRadius={56}
+                      outerRadius={86}
+                      paddingAngle={2}
+                    >
+                      {chartData.map((entry) => (
+                        <Cell key={entry.name} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val: unknown) =>
+                        formatMoney(Number(val) || 0, state.currency, fxRate)
+                      }
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <div className="w-full space-y-2.5">
+                {chartData.map((item) => {
+                  const pct = totalGrossILS > 0 ? (item.value / totalGrossILS) * 100 : 0;
+                  return (
+                    <div key={item.name} className="flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2.5">
+                        <span
+                          className="h-3 w-3 rounded-full"
+                          style={{ backgroundColor: item.color }}
+                        />
+                        <span className="text-slate-700">{item.name}</span>
+                      </div>
+                      <div className="flex items-center gap-3 tabular-nums">
+                        <span className="font-semibold text-slate-900">
+                          {formatMoney(item.value, state.currency, fxRate)}
+                        </span>
+                        <span className="w-12 text-end text-xs text-slate-500">
+                          {formatPct(pct)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-col justify-between rounded-2xl border border-indigo-200/80 bg-gradient-to-br from-indigo-50/70 to-white p-5 shadow-xs">
+          <div>
+            <div className="inline-flex items-center gap-1.5 rounded-full bg-indigo-100 px-2.5 py-1 text-xs font-semibold text-indigo-700">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {state.language === 'he' ? 'סעיף 102' : 'Section 102'}
+            </div>
+            <h2 className="mt-3 text-base font-semibold text-slate-900">
+              {t.overview.optimizationTitle}
+            </h2>
+            {totalWaitSavingsILS > 1 ? (
+              <>
+                <p className="mt-1.5 text-sm text-slate-600">{t.overview.optimizationDesc}</p>
+                <p className="mt-4 text-3xl font-bold text-emerald-600 tabular-nums">
+                  +{formatMoney(totalWaitSavingsILS, state.currency, fxRate)}
+                </p>
+                <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                  {formatSecondaryMoney(totalWaitSavingsILS, state.currency, fxRate)}
+                </p>
+              </>
+            ) : (
+              <div className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{t.overview.noLockedGrants}</span>
+              </div>
+            )}
+          </div>
+          <button
+            onClick={() => onNavigate('simulator')}
+            className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700"
+          >
+            {t.nav.simulator}
+            <ArrowUpRight className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Holdings table */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+        <div className="border-b border-slate-100 px-5 py-4">
+          <h2 className="text-base font-semibold text-slate-900">{t.overview.upcomingTitle}</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[640px] text-start text-sm">
+            <thead>
+              <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
+                <th className="px-5 py-3 text-start">{t.overview.type}</th>
+                <th className="px-5 py-3 text-start">{t.overview.ticker}</th>
+                <th className="px-5 py-3 text-start">{t.overview.date}</th>
+                <th className="px-5 py-3 text-end">{t.overview.shares}</th>
+                <th className="px-5 py-3 text-end">{t.overview.value}</th>
+                <th className="px-5 py-3 text-end">{t.overview.net}</th>
+                <th className="px-5 py-3 text-start">{t.overview.status}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {rsuCalcs.map(({ grant, nowTax }) => (
+                <tr
+                  key={grant.id}
+                  onClick={() => onNavigate('rsu')}
+                  className="cursor-pointer transition hover:bg-slate-50"
+                >
+                  <td className="px-5 py-3">
+                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
+                      RSU
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 font-semibold text-slate-900">{grant.ticker}</td>
+                  <td className="px-5 py-3 text-slate-600">
+                    {formatDate(grant.grantDate, state.language)}
+                  </td>
+                  <td className="px-5 py-3 text-end tabular-nums text-slate-700">
+                    {grant.vestedShares}
+                  </td>
+                  <td className="px-5 py-3 text-end tabular-nums text-slate-900">
+                    {formatMoney(nowTax.grossProceedsILS, state.currency, fxRate)}
+                  </td>
+                  <td className="px-5 py-3 text-end font-semibold tabular-nums text-emerald-600">
+                    {formatMoney(nowTax.netTakeHomeILS, state.currency, fxRate)}
+                  </td>
+                  <td className="px-5 py-3">{renderStatusPill(nowTax, grant.track)}</td>
+                </tr>
+              ))}
+              {esppCalcs.map(({ lot, res }) => (
+                <tr
+                  key={lot.id}
+                  onClick={() => onNavigate('espp')}
+                  className="cursor-pointer transition hover:bg-slate-50"
+                >
+                  <td className="px-5 py-3">
+                    <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">
+                      ESPP
+                    </span>
+                  </td>
+                  <td className="px-5 py-3 font-semibold text-slate-900">{lot.ticker}</td>
+                  <td className="px-5 py-3 text-slate-600">
+                    {formatDate(lot.purchaseDate, state.language)}
+                  </td>
+                  <td className="px-5 py-3 text-end tabular-nums text-slate-700">
+                    {lot.sharesPurchased}
+                  </td>
+                  <td className="px-5 py-3 text-end tabular-nums text-slate-900">
+                    {formatMoney(res.grossSaleILS, state.currency, fxRate)}
+                  </td>
+                  <td className="px-5 py-3 text-end font-semibold tabular-nums text-emerald-600">
+                    {formatMoney(res.netProceedsILS, state.currency, fxRate)}
+                  </td>
+                  <td className="px-5 py-3">
+                    <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-700">
+                      {t.overview.esppLot}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
