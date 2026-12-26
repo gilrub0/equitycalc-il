@@ -123,10 +123,20 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
         </button>
       </div>
 
-      <div className="rounded-2xl border border-red-200/80 bg-white p-5 shadow-xs">
+      <div className="flex flex-col gap-4 rounded-2xl border border-red-200/80 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="text-sm font-semibold text-red-700">
+            {state.language === 'he' ? 'איפוס ומחיקת נתונים' : 'Reset & Delete Data'}
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {state.language === 'he'
+              ? 'מוחק לצמיתות את כל מענקי ה-RSU, מנות ה-ESPP וההגדרות השמורות במכשיר זה.'
+              : 'Permanently removes all saved RSU grants, ESPP lots, and settings from this device.'}
+          </p>
+        </div>
         <button
           onClick={handleClear}
-          className="inline-flex items-center gap-2 rounded-xl bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100"
+          className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-100 sm:self-auto"
         >
           <Trash2 className="h-4 w-4" />
           {t.backup.clearAll}
