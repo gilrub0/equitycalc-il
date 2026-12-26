@@ -36,6 +36,7 @@ export const DEFAULT_SALARY_PROFILE: SalaryProfile = {
 
 export const FALLBACK_USD_ILS_RATE = 3.65;
 export const DEFAULT_WITHDRAWAL_FEE_USD = 25;
+export const DEFAULT_STOCK_PROXY_URL = 'https://equitycalc-proxy.gilrub0.workers.dev';
 
 export function createEmptyState(): AppState {
   return {
@@ -43,6 +44,7 @@ export function createEmptyState(): AppState {
     language: 'en',
     currency: 'ILS',
     defaultWithdrawalFeeUSD: DEFAULT_WITHDRAWAL_FEE_USD,
+    stockProxyUrl: DEFAULT_STOCK_PROXY_URL,
     salary: { ...DEFAULT_SALARY_PROFILE },
     taxConfig: structuredClone(DEFAULT_TAX_CONFIG_2026),
     fx: {
