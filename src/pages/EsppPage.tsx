@@ -246,10 +246,10 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
     };
     if (editingId) {
       onUpdateLot(lot);
-      setEditingId(null);
     } else {
       onAddLot(lot);
     }
+    handleCancelEdit();
   };
 
   return (
