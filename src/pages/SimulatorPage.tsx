@@ -150,7 +150,37 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
     return initial;
   });
 
-  const [salePriceUSD, setSalePriceUSD] = useState<number>(sources[0]?.defaultPrice ?? 150);
+  const uniqueTickers = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of sources) {
+      const sym = s.ticker.toUpperCase();
+      if (!map.has(sym)) {
+        map.set(sym, s.defaultPrice);
+      }
+    }
+    return Array.from(map.entries()).map(([ticker, defaultPrice]) => ({ ticker, defaultPrice }));
+  }, [sources]);
+
+  const [salePricesByTicker, setSalePricesByTicker] = useState<Record<string, number>>(() => {
+    const initial: Record<string, number> = {};
+    for (const s of sources) {
+      const sym = s.ticker.toUpperCase();
+      if (!(sym in initial)) initial[sym] = s.defaultPrice;
+    }
+    return initial;
+  });
+
+  const getTickerPrice = (ticker: string): number => {
+    const sym = ticker.toUpperCase();
+    if (sym in salePricesByTicker) return salePricesByTicker[sym];
+    return uniqueTickers.find((u) => u.ticker === sym)?.defaultPrice ?? 0;
+  };
+
+  const setTickerPrice = (ticker: string, price: number) => {
+    const sym = ticker.toUpperCase();
+    setSalePricesByTicker((prev) => ({ ...prev, [sym]: Math.max(0, price) }));
+  };
+
   const [withdrawalFeeUSD, setWithdrawalFeeUSD] = useState<number>(state.defaultWithdrawalFeeUSD);
   const [force102, setForce102] = useState<boolean>(false);
 
@@ -198,6 +228,7 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
       const qty = Math.max(0, Math.min(s.maxShares, allocations[s.key] ?? 0));
       if (qty <= 0) continue;
       totalShares += qty;
+      const tickerSalePriceUSD = getTickerPrice(s.ticker);
 
       if (s.type === 'rsu') {
         if (s.is102Track && s.monthsRemainingTo102 > 0) {
@@ -206,7 +237,7 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
         const r = calculateRsuSaleTax({
           grant: s.grant,
           sharesToSell: qty,
-          salePriceUSD,
+          salePriceUSD: tickerSalePriceUSD,
           fxRate,
           saleDateISO: todayISO,
           salary: state.salary,
@@ -221,12 +252,12 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
         const safeFxPurchase = lot.fxAtPurchase > 0 ? lot.fxAtPurchase : fxRate;
         const benefitBaseUSD =
           lot.offeringStartFMVUSD > 0 ? lot.offeringStartFMVUSD : lot.purchaseDateFMVUSD;
-        const grossSale = qty * Math.max(0, salePriceUSD) * fxRate;
+        const grossSale = qty * Math.max(0, tickerSalePriceUSD) * fxRate;
         const discountPerShareUSD = Math.max(0, benefitBaseUSD - lot.purchasePriceUSD);
         const discountBenefit = lot.benefitTaxPaid
           ? 0
           : qty * discountPerShareUSD * safeFxPurchase;
-        const postDiff = qty * (Math.max(0, salePriceUSD) * fxRate - benefitBaseUSD * safeFxPurchase);
+        const postDiff = qty * (Math.max(0, tickerSalePriceUSD) * fxRate - benefitBaseUSD * safeFxPurchase);
         grossILS += grossSale;
         ordinaryILS += discountBenefit;
         capitalGainILS += Math.max(0, postDiff);
@@ -281,7 +312,7 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
               {sources.map((s) => {
                 const qty = Math.max(0, Math.min(s.maxShares, allocations[s.key] ?? 0));
                 const checked = qty > 0;
-                const estGrossILS = qty * Math.max(0, salePriceUSD) * fxRate;
+                const estGrossILS = qty * Math.max(0, getTickerPrice(s.ticker)) * fxRate;
 
                 return (
                   <div
@@ -379,19 +410,23 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
             </div>
           </div>
 
-          {/* Global Price, Fee & 102 Toggle */}
+          {/* Per-ticker Price, Global Fee & 102 Toggle */}
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.simulator.salePrice}</span>
-              <input
-                type="number"
-                min={0}
-                step="0.01"
-                value={salePriceUSD}
-                onChange={(e) => setSalePriceUSD(Math.max(0, Number(e.target.value)))}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
-              />
-            </label>
+            {uniqueTickers.map(({ ticker }) => (
+              <label key={ticker} className="block text-sm">
+                <span className="font-medium text-slate-700">
+                  {uniqueTickers.length > 1 ? `${t.simulator.salePrice} — ${ticker}` : t.simulator.salePrice}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={getTickerPrice(ticker)}
+                  onChange={(e) => setTickerPrice(ticker, Number(e.target.value))}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
+            ))}
 
             <label className="block text-sm">
               <span className="font-medium text-slate-700">{t.simulator.withdrawalFee}</span>
