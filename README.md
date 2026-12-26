@@ -1,32 +1,34 @@
-# React + TypeScript + Vite
+# EquityCalc IL
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Offline-first, installable Progressive Web App (PWA) for calculating and tracking **Israeli RSU (Section 102)** and **ESPP** equity under 2026 Israeli tax law. All portfolio data is stored locally on your device (`localStorage`) with JSON/CSV export and import.
 
-Currently, two official plugins are available:
+**Live PWA:** https://gilrub0.github.io/equitycalc-il/
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- **RSU (Section 102):** Capital gains / ordinary / non-102 tracks, vesting schedules anchored to grant date (with optional separate vesting start date and already-sold shares tracking), 24-month holding progress, and live ticker + 30-day average lookup.
+- **ESPP:** Track lots by units bought, purchase price, FMV, and purchase date; split benefit tax between already deducted from salary vs. due at sale; view value, estimated tax breakdown, and net profit.
+- **Sale Simulator:** Select multiple grants and allocate shares per grant with progressive 2026 Israeli tax math (income tax, Bituach Leumi & health tax ceiling, Mas Yesef, and optional `$25` withdrawal fee).
+- **Bilingual & Themed:** English (`LTR`) and Hebrew (`RTL`), System / Light / Dark themes, `₪ ILS` / `$ USD` display toggle with live FX rate + override.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Local Development
 
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm install
+npm run dev      # Start local dev server
+npm run build    # Type-check and build production PWA bundle
+TZ=Asia/Jerusalem npx vitest run  # Run tax & vesting unit tests
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Contributing
+
+Direct pushes to `main` are restricted to the repository owner (`@gilrub0`). All other contributions must follow this workflow (see [CONTRIBUTING.md](CONTRIBUTING.md) for details):
+
+1. **Open an issue** describing the bug, feature, or improvement and note its ID (e.g. `#123`).
+2. **Create a branch using `GH-<id>` format** off `main`:
+   - Accepted: `feature/GH-123`, `bugfix/GH-123`, `feature/GH-123-short-description`, `GH-123`
+   - Rejected: `bug-123`, `fix/123`, `feat/issue-123`, `feature/gh-123`
+3. **Open a Pull Request** targeting `main` and link the issue (e.g. `Closes #123`).
+4. **Wait for checks and approval:**
+   - The `verify-issue-branch` GitHub Actions check must pass (verifies both the `GH-<id>` format and that the issue exists in this repository).
+   - `@gilrub0` (Code Owner) must approve the PR before it can be merged.
