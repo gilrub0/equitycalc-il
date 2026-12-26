@@ -182,6 +182,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     const maxDays = 3650; // 10-year safety cap
 
     while (cursor <= todayISO && safety < maxDays) {
+      const isToday = cursor === todayISO;
       // Advance carried-forward prices for each ticker
       for (const sym of tickers) {
         const c = historyMap[sym]?.[cursor];
@@ -197,19 +198,26 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
 
       for (const g of state.rsuGrants) {
         const sym = g.ticker.trim().toUpperCase();
-        const price = lastPrice[sym] ?? g.currentPriceUSD ?? 0;
+        const price =
+          isToday && g.currentPriceUSD > 0
+            ? g.currentPriceUSD
+            : (lastPrice[sym] ?? g.currentPriceUSD ?? 0);
         const schedule = g.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE;
         const v = calculateVesting(g.vestingStartDate || g.grantDate, g.totalShares, schedule, cursor);
-        if (v.vestedShares > 0) {
-          rsuShares += v.vestedShares;
-          rsuUSD += v.vestedShares * price;
+        const heldShares = Math.max(0, v.vestedShares - (g.soldShares || 0));
+        if (heldShares > 0) {
+          rsuShares += heldShares;
+          rsuUSD += heldShares * price;
         }
       }
 
       for (const l of state.esppLots) {
         if (!l.purchaseDate || l.purchaseDate > cursor) continue;
         const sym = l.ticker.trim().toUpperCase();
-        const price = lastPrice[sym] ?? l.currentPriceUSD ?? 0;
+        const price =
+          isToday && l.currentPriceUSD > 0
+            ? l.currentPriceUSD
+            : (lastPrice[sym] ?? l.currentPriceUSD ?? 0);
         if (l.sharesPurchased > 0) {
           esppShares += l.sharesPurchased;
           esppUSD += l.sharesPurchased * price;
@@ -218,15 +226,20 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
 
       const rsuILS = Math.round(rsuUSD * fxRate);
       const esppILS = Math.round(esppUSD * fxRate);
-      points.push({
-        dateISO: cursor,
-        label: formatShortDate(cursor, state.language),
-        totalILS: rsuILS + esppILS,
-        rsuILS,
-        esppILS,
-        rsuShares,
-        esppShares,
-      });
+      const totalILS = rsuILS + esppILS;
+
+      // Trim leading days before any unsold shares are held
+      if (points.length > 0 || totalILS > 0 || isToday) {
+        points.push({
+          dateISO: cursor,
+          label: formatShortDate(cursor, state.language),
+          totalILS,
+          rsuILS,
+          esppILS,
+          rsuShares,
+          esppShares,
+        });
+      }
 
       cursor = addDaysISO(cursor, 1);
       safety++;
@@ -295,8 +308,8 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
               : 'Daily series based on vesting dates, ESPP purchases, and historical closing prices'}
             {hasSoldShares
               ? isHe
-                ? ' (ללא ניכוי מניות שנמכרו בעבר)'
-                : ' (excludes historical sale timing)'
+                ? ' (לא כולל מניות שנמכרו, לפי FIFO)'
+                : ' (sold shares excluded, FIFO)'
               : ''}
           </p>
         </div>
