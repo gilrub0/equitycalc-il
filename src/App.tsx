@@ -94,13 +94,49 @@ export function App() {
     void refreshLiveFx();
   }, [refreshLiveFx]);
 
-  const navItems: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: 'overview', label: t.nav.overview, icon: LayoutDashboard },
-    { id: 'rsu', label: t.nav.rsu, icon: TrendingUp },
-    { id: 'espp', label: t.nav.espp, icon: Briefcase },
-    { id: 'simulator', label: t.nav.simulator, icon: Calculator },
-    { id: 'settings', label: t.nav.settings, icon: SlidersHorizontal },
-    { id: 'backup', label: t.nav.backup, icon: HardDrive },
+  const isHe = state.language === 'he';
+  const navItems: Array<{
+    id: Tab;
+    label: string;
+    mobileLabel: string;
+    icon: typeof LayoutDashboard;
+  }> = [
+    {
+      id: 'overview',
+      label: t.nav.overview,
+      mobileLabel: isHe ? 'סקירה' : 'Overview',
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'rsu',
+      label: t.nav.rsu,
+      mobileLabel: 'RSU',
+      icon: TrendingUp,
+    },
+    {
+      id: 'espp',
+      label: t.nav.espp,
+      mobileLabel: 'ESPP',
+      icon: Briefcase,
+    },
+    {
+      id: 'simulator',
+      label: t.nav.simulator,
+      mobileLabel: isHe ? 'מכירה' : 'Sell',
+      icon: Calculator,
+    },
+    {
+      id: 'settings',
+      label: t.nav.settings,
+      mobileLabel: isHe ? 'שכר ומס' : 'Tax',
+      icon: SlidersHorizontal,
+    },
+    {
+      id: 'backup',
+      label: t.nav.backup,
+      mobileLabel: isHe ? 'גיבוי' : 'Backup',
+      icon: HardDrive,
+    },
   ];
 
   const handleAddGrant = (grant: RsuGrant) =>
@@ -330,7 +366,7 @@ export function App() {
       </div>
 
       {/* Mobile Bottom Navigation (Android/Phone Friendly) */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-around border-t border-slate-200 bg-white/95 px-1 py-1.5 backdrop-blur-sm lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-slate-200 bg-white/95 px-1 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm lg:hidden">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -338,12 +374,18 @@ export function App() {
             <button
               key={item.id}
               onClick={() => setActiveTab(item.id)}
-              className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium transition ${
+              className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1 text-[11px] font-medium transition ${
                 active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500'
               }`}
             >
-              <Icon className="h-5 w-5" />
-              <span className="max-w-[60px] truncate">{item.label.split(' ')[0]}</span>
+              <span
+                className={`flex h-7 w-10 items-center justify-center rounded-full transition ${
+                  active ? 'bg-indigo-50 dark:bg-indigo-500/20' : ''
+                }`}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="whitespace-nowrap leading-tight">{item.mobileLabel}</span>
             </button>
           );
         })}
