@@ -9,6 +9,13 @@ import {
   YAxis,
 } from 'recharts';
 import { Loader2, TrendingDown, TrendingUp } from 'lucide-react';
+import {
+  calculateIncrementalBituachLeumi,
+  calculateIncrementalIncomeTax,
+  calculateIncrementalMasYesef,
+  calculateRsuSaleTax,
+  getCurrentMonthlySalaryILS,
+} from '../engine/taxEngine';
 import type { AppState } from '../engine/types';
 import {
   addMonthsISO,
@@ -30,6 +37,7 @@ interface ChartPoint {
   dateISO: string;
   label: string;
   totalILS: number;
+  netILS: number;
   rsuILS: number;
   esppILS: number;
   rsuShares: number;
@@ -176,6 +184,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
       lastPrice[sym] = seed;
     }
 
+    const monthlySalaryForBL = getCurrentMonthlySalaryILS(state.salary);
     const points: ChartPoint[] = [];
     let cursor = startDateISO;
     let safety = 0;
@@ -191,8 +200,10 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
         }
       }
 
-      let rsuUSD = 0;
-      let esppUSD = 0;
+      let rsuGrossILS = 0;
+      let esppGrossILS = 0;
+      let totalOrdinaryILS = 0;
+      let totalCapitalGainILS = 0;
       let rsuShares = 0;
       let esppShares = 0;
 
@@ -207,7 +218,18 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
         const heldShares = Math.max(0, v.vestedShares - (g.soldShares || 0));
         if (heldShares > 0) {
           rsuShares += heldShares;
-          rsuUSD += heldShares * price;
+          const r = calculateRsuSaleTax({
+            grant: { ...g, vestedShares: heldShares },
+            sharesToSell: heldShares,
+            salePriceUSD: price,
+            fxRate,
+            saleDateISO: cursor,
+            salary: state.salary,
+            config: state.taxConfig,
+          });
+          rsuGrossILS += r.grossProceedsILS;
+          totalOrdinaryILS += r.ordinaryIncomeILS;
+          totalCapitalGainILS += r.capitalGainILS;
         }
       }
 
@@ -220,13 +242,43 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
             : (lastPrice[sym] ?? l.currentPriceUSD ?? 0);
         if (l.sharesPurchased > 0) {
           esppShares += l.sharesPurchased;
-          esppUSD += l.sharesPurchased * price;
+          const safeFxPurchase = l.fxAtPurchase > 0 ? l.fxAtPurchase : fxRate;
+          const benefitBaseUSD =
+            l.offeringStartFMVUSD > 0 ? l.offeringStartFMVUSD : l.purchaseDateFMVUSD;
+          const grossSale = l.sharesPurchased * Math.max(0, price) * fxRate;
+          const discountBenefit = l.benefitTaxPaid
+            ? 0
+            : l.sharesPurchased * Math.max(0, benefitBaseUSD - l.purchasePriceUSD) * safeFxPurchase;
+          const postDiff =
+            l.sharesPurchased * (Math.max(0, price) * fxRate - benefitBaseUSD * safeFxPurchase);
+          esppGrossILS += grossSale;
+          totalOrdinaryILS += discountBenefit;
+          totalCapitalGainILS += Math.max(0, postDiff);
         }
       }
 
-      const rsuILS = Math.round(rsuUSD * fxRate);
-      const esppILS = Math.round(esppUSD * fxRate);
-      const totalILS = rsuILS + esppILS;
+      const rawTotalILS = rsuGrossILS + esppGrossILS;
+      const rsuILS = Math.round(rsuGrossILS);
+      const esppILS = Math.round(esppGrossILS);
+      const totalILS = Math.round(rawTotalILS);
+
+      let netILS = 0;
+      if (rawTotalILS > 0) {
+        const incTax = calculateIncrementalIncomeTax(state.salary, totalOrdinaryILS, state.taxConfig);
+        const blTax = calculateIncrementalBituachLeumi(
+          monthlySalaryForBL,
+          totalOrdinaryILS,
+          state.taxConfig
+        );
+        const cgtTax = totalCapitalGainILS * state.taxConfig.capitalGainsRate;
+        const masYesef = calculateIncrementalMasYesef(
+          state.salary,
+          totalOrdinaryILS,
+          totalCapitalGainILS,
+          state.taxConfig
+        );
+        netILS = Math.round(Math.max(0, rawTotalILS - (incTax + blTax + cgtTax + masYesef)));
+      }
 
       // Trim leading days before any unsold shares are held
       if (points.length > 0 || totalILS > 0 || isToday) {
@@ -234,6 +286,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
           dateISO: cursor,
           label: formatShortDate(cursor, state.language),
           totalILS,
+          netILS,
           rsuILS,
           esppILS,
           rsuShares,
@@ -246,7 +299,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     }
 
     return points;
-  }, [startDateISO, todayISO, tickers, historyMap, fallbackPrices, state.rsuGrants, state.esppLots, fxRate, state.language]);
+  }, [startDateISO, todayISO, tickers, historyMap, fallbackPrices, state.rsuGrants, state.esppLots, state.salary, state.taxConfig, fxRate, state.language]);
 
   const visibleSeries = useMemo(() => {
     if (range === 'ALL' || fullSeries.length === 0) return fullSeries;
@@ -341,7 +394,24 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
         </div>
       )}
 
-      <div className="mt-4 h-72 w-full">
+      <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-500">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-4 rounded-full bg-slate-400" />
+          {isHe ? 'שווי ברוטו' : 'Total Gross'}
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-0.5 w-4 rounded-full bg-emerald-500" />
+          {isHe ? 'שווי נטו משוער' : 'Est. Net'}
+        </span>
+        {hasEspp && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-0 w-4 border-t-2 border-dashed border-cyan-500" />
+            ESPP
+          </span>
+        )}
+      </div>
+
+      <div className="mt-2 h-72 w-full">
         {loading ? (
           <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
@@ -355,11 +425,15 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
             >
               <defs>
                 <linearGradient id="portfolioTotalGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#94A3B8" stopOpacity={0.18} />
+                  <stop offset="95%" stopColor="#94A3B8" stopOpacity={0.01} />
+                </linearGradient>
+                <linearGradient id="portfolioNetGrad" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#10B981" stopOpacity={0.28} />
-                  <stop offset="95%" stopColor="#10B981" stopOpacity={0.01} />
+                  <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
                 </linearGradient>
                 <linearGradient id="portfolioEsppGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#06B6D4" stopOpacity={0.2} />
+                  <stop offset="5%" stopColor="#06B6D4" stopOpacity={0.18} />
                   <stop offset="95%" stopColor="#06B6D4" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
@@ -384,22 +458,31 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                   if (!active || !payload || payload.length === 0) return null;
                   const p = payload[0].payload as ChartPoint;
                   return (
-                    <div className="min-w-[190px] rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-xl dark:border-slate-700 dark:bg-[#0e141b]">
+                    <div className="min-w-[205px] rounded-md border border-slate-200 bg-white px-3.5 py-2.5 text-xs shadow-xl dark:border-slate-700 dark:bg-[#0e141b]">
                       <p className="border-b border-slate-100 pb-1.5 font-semibold text-slate-900 dark:border-slate-700 dark:text-slate-100">
                         {formatDate(p.dateISO, state.language)}
                       </p>
                       <div className="mt-1.5 space-y-1">
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-slate-500">
-                            {isHe ? 'סה"כ שווי' : 'Total Value'}
+                            {isHe ? 'סה"כ ברוטו' : 'Total Gross'}
                           </span>
-                          <span className="font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                          <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
                             {formatMoney(p.totalILS, state.currency, fxRate)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-4">
+                          <span className="text-slate-500">
+                            {isHe ? 'נטו משוער' : 'Est. Net'}
+                          </span>
+                          <span className="font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
+                            {formatMoney(p.netILS, state.currency, fxRate)}
+                          </span>
+                        </div>
+                        <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
+                        <div className="flex items-center justify-between gap-4">
                           <span className="text-slate-500">RSU ({p.rsuShares})</span>
-                          <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                          <span className="font-medium text-slate-700 tabular-nums dark:text-slate-300">
                             {formatMoney(p.rsuILS, state.currency, fxRate)}
                           </span>
                         </div>
@@ -419,9 +502,18 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
               <Area
                 type="monotone"
                 dataKey="totalILS"
+                stroke="#94A3B8"
+                strokeWidth={1.75}
+                fill="url(#portfolioTotalGrad)"
+                dot={false}
+                activeDot={{ r: 3.5, fill: '#94A3B8', stroke: '#0e141b', strokeWidth: 1.5 }}
+              />
+              <Area
+                type="monotone"
+                dataKey="netILS"
                 stroke="#10B981"
                 strokeWidth={2}
-                fill="url(#portfolioTotalGrad)"
+                fill="url(#portfolioNetGrad)"
                 dot={false}
                 activeDot={{ r: 4, fill: '#10B981', stroke: '#0e141b', strokeWidth: 2 }}
               />
