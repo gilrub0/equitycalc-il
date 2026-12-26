@@ -144,12 +144,23 @@
 .dark .hover\:bg-red-100:hover {
   background-color: rgba(239, 68, 68, 0.24);
 }
+.dark {
+  color-scheme: dark;
+}
 .dark input,
 .dark select,
-.dark textarea {
+.dark textarea,
+.dark select.bg-white,
+.dark select.bg-indigo-50\/50,
+.dark input.bg-white {
   background-color: #0f172a;
   color: #f8fafc;
   border-color: #334155;
+}
+.dark select option,
+.dark select optgroup {
+  background-color: #0f172a;
+  color: #f8fafc;
 }
 .dark input::placeholder {
   color: #64748b;
