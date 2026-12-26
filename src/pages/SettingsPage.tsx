@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, RefreshCw, RotateCcw } from 'lucide-react';
 import { DEFAULT_TAX_CONFIG_2026 } from '../engine/taxConstants';
+import { getAnnualBaseIncomeILS } from '../engine/taxEngine';
 import type { AppState, FxState, SalaryProfile, TaxConfig } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
 import { formatILS } from '../utils/format';
@@ -12,8 +13,37 @@ interface SettingsPageProps {
   onUpdateFx: (fx: Partial<FxState>) => void;
   onRefreshFx: () => void;
   onUpdateTaxConfig: (cfg: TaxConfig) => void;
-  onUpdateStockProxyUrl: (url: string) => void;
 }
+
+const MONTHS_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+const MONTHS_HE = [
+  'ינואר',
+  'פברואר',
+  'מרץ',
+  'אפריל',
+  'מאי',
+  'יוני',
+  'יולי',
+  'אוגוסט',
+  'ספטמבר',
+  'אוקטובר',
+  'נובמבר',
+  'דצמבר',
+];
 
 export function SettingsPage({
   state,
@@ -22,10 +52,37 @@ export function SettingsPage({
   onUpdateFx,
   onRefreshFx,
   onUpdateTaxConfig,
-  onUpdateStockProxyUrl,
 }: SettingsPageProps) {
   const t = getTranslations(state.language);
+  const isHe = state.language === 'he';
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const hasRaise =
+    typeof state.salary.raiseEffectiveMonth === 'number' &&
+    state.salary.raiseEffectiveMonth >= 1 &&
+    state.salary.raiseEffectiveMonth <= 12;
+
+  const annualBaseILS = getAnnualBaseIncomeILS(state.salary);
+  const monthNames = isHe ? MONTHS_HE : MONTHS_EN;
+
+  const toggleRaise = (enabled: boolean) => {
+    if (enabled) {
+      onUpdateSalary({
+        ...state.salary,
+        raiseEffectiveMonth: state.salary.raiseEffectiveMonth ?? 7,
+        raiseNewMonthlyGrossILS:
+          state.salary.raiseNewMonthlyGrossILS && state.salary.raiseNewMonthlyGrossILS > 0
+            ? state.salary.raiseNewMonthlyGrossILS
+            : state.salary.monthlyGrossSalaryILS,
+      });
+    } else {
+      onUpdateSalary({
+        ...state.salary,
+        raiseEffectiveMonth: undefined,
+        raiseNewMonthlyGrossILS: undefined,
+      });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -36,7 +93,14 @@ export function SettingsPage({
 
       {/* Salary Profile */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900">{t.settings.salarySection}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-slate-900">{t.settings.salarySection}</h2>
+          <div className="rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700">
+            {isHe ? 'הכנסה שנתית ברוטו משוערת:' : 'Est. Annual Gross:'}{' '}
+            <span className="tabular-nums font-bold">{formatILS(annualBaseILS)}</span>
+          </div>
+        </div>
+
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <label className="block text-sm">
             <span className="font-medium text-slate-700">{t.settings.monthlyGross}</span>
@@ -72,6 +136,99 @@ export function SettingsPage({
             />
             <span className="mt-1 block text-xs text-slate-500">{t.settings.creditHint}</span>
           </label>
+
+          {/* Optional Annual Bonus directly in Salary Profile */}
+          <label className="block text-sm sm:col-span-2">
+            <span className="font-medium text-slate-700">
+              {isHe ? 'בונוסים שנתיים (₪ — אופציונלי)' : 'Annual Bonuses (₪ — optional)'}
+            </span>
+            <input
+              type="number"
+              min={0}
+              step={1000}
+              value={state.salary.annualBonusILS}
+              onChange={(e) =>
+                onUpdateSalary({
+                  ...state.salary,
+                  annualBonusILS: Math.max(0, Number(e.target.value)),
+                })
+              }
+              placeholder="0"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
+            />
+            <span className="mt-1 block text-xs text-slate-500">
+              {isHe
+                ? 'נוסף להכנסה השנתית מעבר לשכר החודשי × 12 לצורך חישוב מדויק של מדרגת המס ומס היסף.'
+                : 'Added on top of monthly salary × 12 for more accurate marginal tax bracket and Mas Yesef estimates.'}
+            </span>
+          </label>
+        </div>
+
+        {/* Mid-Year Salary Raise */}
+        <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
+          <label className="flex cursor-pointer items-center justify-between gap-3">
+            <div>
+              <span className="block text-sm font-medium text-slate-800">
+                {isHe ? 'העלאת שכר במהלך השנה (אופציונלי)' : 'Salary Raise During the Year (optional)'}
+              </span>
+              <span className="block text-xs text-slate-500">
+                {isHe
+                  ? 'חשב את ההכנסה השנתית לפי שכר קודם לפני חודש ההעלאה ושכר חדש החל ממנו.'
+                  : 'Splits annual income between your previous salary and your raised salary starting from the effective month.'}
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={hasRaise}
+              onChange={(e) => toggleRaise(e.target.checked)}
+              className="h-4 w-4 shrink-0 rounded accent-indigo-600"
+            />
+          </label>
+
+          {hasRaise && (
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">
+                  {isHe ? 'שכר ברוטו חדש (₪ / חודש)' : 'New Monthly Gross Salary (₪)'}
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step={500}
+                  value={state.salary.raiseNewMonthlyGrossILS ?? state.salary.monthlyGrossSalaryILS}
+                  onChange={(e) =>
+                    onUpdateSalary({
+                      ...state.salary,
+                      raiseNewMonthlyGrossILS: Math.max(0, Number(e.target.value)),
+                    })
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-semibold tabular-nums focus:border-indigo-500 focus:outline-none"
+                />
+              </label>
+
+              <label className="block text-sm">
+                <span className="font-medium text-slate-700">
+                  {isHe ? 'החל מחודש' : 'Effective Month'}
+                </span>
+                <select
+                  value={state.salary.raiseEffectiveMonth ?? 7}
+                  onChange={(e) =>
+                    onUpdateSalary({
+                      ...state.salary,
+                      raiseEffectiveMonth: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                >
+                  {monthNames.map((name, idx) => (
+                    <option key={name} value={idx + 1}>
+                      {idx + 1} · {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          )}
         </div>
 
         {/* Expandable Advanced income */}
@@ -86,24 +243,7 @@ export function SettingsPage({
 
         {showAdvanced && (
           <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.settings.annualBonus}</span>
-              <input
-                type="number"
-                min={0}
-                step={1000}
-                value={state.salary.annualBonusILS}
-                onChange={(e) =>
-                  onUpdateSalary({
-                    ...state.salary,
-                    annualBonusILS: Math.max(0, Number(e.target.value)),
-                  })
-                }
-                className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
-              />
-            </label>
-
-            <label className="block text-sm">
+            <label className="block text-sm sm:col-span-2">
               <span className="font-medium text-slate-700">{t.settings.otherCapitalGains}</span>
               <input
                 type="number"
@@ -193,28 +333,6 @@ export function SettingsPage({
             </span>
           </div>
         </div>
-      </div>
-
-      {/* Optional Stock Price Proxy (for live quotes & 30-day average) */}
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-        <h2 className="text-base font-semibold text-slate-900">
-          {state.language === 'he'
-            ? 'פרוקסי למחירי מניות (אופציונלי)'
-            : 'Stock Price Proxy (Optional)'}
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
-          {state.language === 'he'
-            ? 'הזן כתובת של Cloudflare Worker משלך כדי לשלוף אוטומטית מחיר נוכחי וממוצע 30 יום מ-Yahoo Finance ללא שגיאות CORS. כשריק — שם החברה נלקח מהרשימה המובנית והמחירים מוזנים ידנית.'
-            : 'Paste your own free Cloudflare Worker URL (see cloudflare-worker/yahoo-proxy.js in the repo) to auto-fetch live stock prices & 30-day averages without CORS errors. When empty, company names fill from the built-in directory with zero failed requests.'}
-        </p>
-        <input
-          type="url"
-          dir="ltr"
-          value={state.stockProxyUrl ?? ''}
-          onChange={(e) => onUpdateStockProxyUrl(e.target.value)}
-          placeholder="https://your-worker.workers.dev"
-          className="mt-3 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-        />
       </div>
 
       {/* 2026 Israeli Tax Brackets */}

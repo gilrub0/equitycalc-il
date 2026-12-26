@@ -77,6 +77,55 @@ export function calculateAnnualIncomeTaxNet(
 }
 
 /**
+ * Computes annual ordinary base income (ILS), accounting for an optional mid-year raise and annual bonus.
+ * Example: base = 30,000, raise to 35,000 starting July (month 7) -> 30,000*6 + 35,000*6 + bonus.
+ */
+export function getAnnualBaseIncomeILS(salary: SalaryProfile): number {
+  const base = Math.max(0, salary.monthlyGrossSalaryILS || 0);
+  const bonus = Math.max(0, salary.annualBonusILS || 0);
+  const month = salary.raiseEffectiveMonth;
+  const raised = salary.raiseNewMonthlyGrossILS;
+
+  if (
+    typeof month === 'number' &&
+    month >= 1 &&
+    month <= 12 &&
+    typeof raised === 'number' &&
+    raised > 0
+  ) {
+    const monthsBefore = month - 1;
+    const monthsAfter = 13 - month;
+    return base * monthsBefore + raised * monthsAfter + bonus;
+  }
+
+  return base * 12 + bonus;
+}
+
+/**
+ * Returns the active monthly gross salary for a given month (1-12), accounting for an optional mid-year raise.
+ */
+export function getCurrentMonthlySalaryILS(
+  salary: SalaryProfile,
+  month1to12: number = new Date().getMonth() + 1
+): number {
+  const base = Math.max(0, salary.monthlyGrossSalaryILS || 0);
+  const raiseMonth = salary.raiseEffectiveMonth;
+  const raised = salary.raiseNewMonthlyGrossILS;
+
+  if (
+    typeof raiseMonth === 'number' &&
+    raiseMonth >= 1 &&
+    raiseMonth <= 12 &&
+    typeof raised === 'number' &&
+    raised > 0 &&
+    month1to12 >= raiseMonth
+  ) {
+    return raised;
+  }
+  return base;
+}
+
+/**
  * Incremental income tax caused by adding ordinary equity income on top of annual base income.
  */
 export function calculateIncrementalIncomeTax(
@@ -85,7 +134,7 @@ export function calculateIncrementalIncomeTax(
   config: TaxConfig
 ): number {
   if (extraOrdinaryIncomeILS <= 0) return 0;
-  const baseAnnual = Math.max(0, salary.monthlyGrossSalaryILS * 12 + (salary.annualBonusILS || 0));
+  const baseAnnual = getAnnualBaseIncomeILS(salary);
   const taxBefore = calculateAnnualIncomeTaxNet(baseAnnual, salary.creditPoints, config);
   const taxAfter = calculateAnnualIncomeTaxNet(
     baseAnnual + extraOrdinaryIncomeILS,
@@ -163,7 +212,7 @@ export function calculateIncrementalMasYesef(
   config: TaxConfig
 ): number {
   if (extraOrdinaryILS <= 0 && extraCapitalILS <= 0) return 0;
-  const baseOrdinary = Math.max(0, salary.monthlyGrossSalaryILS * 12 + (salary.annualBonusILS || 0));
+  const baseOrdinary = getAnnualBaseIncomeILS(salary);
   const baseCapital = Math.max(0, salary.otherAnnualCapitalGainsILS || 0);
 
   const before = calculateTotalMasYesef(baseOrdinary, baseCapital, config);
@@ -244,7 +293,7 @@ export function calculateRsuSaleTax(params: RsuSaleParams): TaxBreakdownResult {
 
   const incomeTaxOnOrdinaryILS = calculateIncrementalIncomeTax(salary, ordinaryIncomeILS, config);
   const bituachLeumiILS = calculateIncrementalBituachLeumi(
-    salary.monthlyGrossSalaryILS,
+    getCurrentMonthlySalaryILS(salary),
     ordinaryIncomeILS,
     config
   );
@@ -361,7 +410,7 @@ export function calculateEsppTax(params: EsppSimulationParams): EsppCalculationR
 
   const incomeTaxOnDiscountILS = calculateIncrementalIncomeTax(salary, discountBenefitILS, config);
   const bituachLeumiILS = calculateIncrementalBituachLeumi(
-    salary.monthlyGrossSalaryILS,
+    getCurrentMonthlySalaryILS(salary),
     discountBenefitILS,
     config
   );
@@ -475,7 +524,7 @@ export function calculateEsppFromUnits(params: EsppFromUnitsParams): EsppCalcula
 
   const incomeTaxOnDiscountILS = calculateIncrementalIncomeTax(salary, discountBenefitILS, config);
   const bituachLeumiILS = calculateIncrementalBituachLeumi(
-    salary.monthlyGrossSalaryILS,
+    getCurrentMonthlySalaryILS(salary),
     discountBenefitILS,
     config
   );

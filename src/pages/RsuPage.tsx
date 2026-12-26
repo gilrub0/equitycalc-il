@@ -270,22 +270,6 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                   </div>
                   <div className="flex items-center gap-1">
                     <button
-                      onClick={() =>
-                        openNew({
-                          ticker: grant.ticker,
-                          companyName: grant.companyName,
-                          companyType: grant.companyType,
-                          track: grant.track,
-                          vestingSchedule: grant.vestingSchedule,
-                          currentPriceUSD: grant.currentPriceUSD,
-                        })
-                      }
-                      className="rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50"
-                      title={t.rsu.addAnotherFor}
-                    >
-                      {t.rsu.addAnotherFor}
-                    </button>
-                    <button
                       onClick={() => openEdit(grant)}
                       className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600"
                       aria-label={t.rsu.editGrant}
@@ -422,6 +406,52 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {/* Optional quick-pick from existing tickers when adding a new grant */}
+              {!editingId && state.rsuGrants.length > 0 && (() => {
+                const uniqueByTicker = Array.from(
+                  new Map(state.rsuGrants.map((g) => [g.ticker.toUpperCase(), g])).values()
+                );
+                return (
+                  <label className="block text-sm sm:col-span-2">
+                    <span className="font-medium text-slate-700">
+                      {state.language === 'he'
+                        ? 'בחר מחברה קיימת (אופציונלי)'
+                        : 'Copy from existing ticker (optional)'}
+                    </span>
+                    <select
+                      value=""
+                      onChange={(e) => {
+                        const chosen = uniqueByTicker.find(
+                          (g) => g.ticker.toUpperCase() === e.target.value
+                        );
+                        if (chosen) {
+                          setForm((prev) => ({
+                            ...prev,
+                            ticker: chosen.ticker,
+                            companyName: chosen.companyName,
+                            companyType: chosen.companyType,
+                            track: chosen.track,
+                            vestingSchedule: chosen.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
+                            currentPriceUSD: chosen.currentPriceUSD,
+                          }));
+                          setFetchStatus('idle');
+                        }
+                      }}
+                      className="mt-1 w-full rounded-xl border border-indigo-200 bg-indigo-50/50 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                    >
+                      <option value="">
+                        {state.language === 'he' ? '— חברה חדשה —' : '— Choose existing ticker —'}
+                      </option>
+                      {uniqueByTicker.map((g) => (
+                        <option key={g.ticker} value={g.ticker.toUpperCase()}>
+                          {g.ticker} — {g.companyName || g.ticker}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                );
+              })()}
+
               {/* Ticker + Auto-fetch */}
               <div className="block text-sm">
                 <span className="font-medium text-slate-700">{t.rsu.ticker}</span>

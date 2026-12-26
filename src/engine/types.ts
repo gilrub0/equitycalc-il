@@ -40,8 +40,11 @@ export interface TaxConfig {
 export interface SalaryProfile {
   monthlyGrossSalaryILS: number;
   creditPoints: number; // default 2.25
-  // Advanced optional inputs
+  // Optional annual bonus and mid-year raise
   annualBonusILS: number;
+  raiseEffectiveMonth?: number; // 1-12 (e.g., 7 = July)
+  raiseNewMonthlyGrossILS?: number;
+  // Advanced optional inputs
   otherAnnualCapitalGainsILS: number;
 }
 

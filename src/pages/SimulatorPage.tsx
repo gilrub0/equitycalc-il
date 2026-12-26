@@ -6,6 +6,7 @@ import {
   calculateIncrementalMasYesef,
   calculateRsuSaleTax,
   diffMonths,
+  getCurrentMonthlySalaryILS,
 } from '../engine/taxEngine';
 import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState, EsppLot, RsuGrant } from '../engine/types';
@@ -61,7 +62,7 @@ function computeCombinedTax(
     state.taxConfig
   );
   const blILS = calculateIncrementalBituachLeumi(
-    state.salary.monthlyGrossSalaryILS,
+    getCurrentMonthlySalaryILS(state.salary),
     totals.ordinaryILS,
     state.taxConfig
   );

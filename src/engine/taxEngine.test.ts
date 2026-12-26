@@ -8,6 +8,8 @@ import {
   calculateIncrementalMasYesef,
   calculateRsuSaleTax,
   calculateTotalMasYesef,
+  getAnnualBaseIncomeILS,
+  getCurrentMonthlySalaryILS,
 } from './taxEngine';
 import type { RsuGrant, SalaryProfile } from './types';
 
@@ -262,5 +264,32 @@ describe('calculateEsppFromUnits (Direct Units & Offering Start FMV)', () => {
     expect(res.basePriceUSD).toBe(150);
     expect(res.discountBenefitILS).toBe(10 * (150 - 85) * 4);
     expect(res.capitalGainILS).toBe(10 * (160 - 150) * 4);
+  });
+});
+
+describe('Salary Raise & Annual Bonus Helpers', () => {
+  it('computes annual base income with mid-year raise and bonus', () => {
+    const sal: SalaryProfile = {
+      monthlyGrossSalaryILS: 30_000,
+      creditPoints: 2.25,
+      annualBonusILS: 40_000,
+      raiseEffectiveMonth: 7, // Jan-Jun (6 mo) at 30k, Jul-Dec (6 mo) at 35k
+      raiseNewMonthlyGrossILS: 35_000,
+      otherAnnualCapitalGainsILS: 0,
+    };
+    expect(getAnnualBaseIncomeILS(sal)).toBe(30_000 * 6 + 35_000 * 6 + 40_000);
+    expect(getCurrentMonthlySalaryILS(sal, 6)).toBe(30_000);
+    expect(getCurrentMonthlySalaryILS(sal, 7)).toBe(35_000);
+  });
+
+  it('uses base salary * 12 + bonus when no raise is configured', () => {
+    const sal: SalaryProfile = {
+      monthlyGrossSalaryILS: 30_000,
+      creditPoints: 2.25,
+      annualBonusILS: 20_000,
+      otherAnnualCapitalGainsILS: 0,
+    };
+    expect(getAnnualBaseIncomeILS(sal)).toBe(380_000);
+    expect(getCurrentMonthlySalaryILS(sal, 12)).toBe(30_000);
   });
 });

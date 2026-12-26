@@ -50,6 +50,14 @@ export function loadAppState(): AppState {
             : fallback.salary.creditPoints,
         annualBonusILS:
           typeof parsed.salary?.annualBonusILS === 'number' ? parsed.salary.annualBonusILS : 0,
+        raiseEffectiveMonth:
+          typeof parsed.salary?.raiseEffectiveMonth === 'number'
+            ? parsed.salary.raiseEffectiveMonth
+            : undefined,
+        raiseNewMonthlyGrossILS:
+          typeof parsed.salary?.raiseNewMonthlyGrossILS === 'number'
+            ? parsed.salary.raiseNewMonthlyGrossILS
+            : undefined,
         otherAnnualCapitalGainsILS:
           typeof parsed.salary?.otherAnnualCapitalGainsILS === 'number'
             ? parsed.salary.otherAnnualCapitalGainsILS
