@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, Clock, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { calculateRsuSaleTax, getUnlockDateISO } from '../engine/taxEngine';
 import type {
   AppState,
@@ -49,6 +50,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
   const t = getTranslations(state.language);
   const todayISO = new Date().toISOString().slice(0, 10);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDeleteGrant, setPendingDeleteGrant] = useState<RsuGrant | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<Omit<RsuGrant, 'id'>>(emptyGrantForm());
   const [fetchStatus, setFetchStatus] = useState<'idle' | 'loading' | 'ok' | 'partial' | 'error'>(
@@ -273,7 +275,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                       <Pencil className="h-4 w-4" />
                     </button>
                     <button
-                      onClick={() => onDeleteGrant(grant.id)}
+                      onClick={() => setPendingDeleteGrant(grant)}
                       className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
                       aria-label={t.rsu.delete}
                     >
@@ -722,6 +724,27 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={pendingDeleteGrant !== null}
+        title={state.language === 'he' ? 'מחיקת מענק RSU?' : 'Delete RSU Grant?'}
+        message={
+          pendingDeleteGrant
+            ? state.language === 'he'
+              ? `האם אתה בטוח שברצונך למחוק את מענק ${pendingDeleteGrant.ticker} מתאריך ${formatDate(pendingDeleteGrant.grantDate, state.language)}? פעולה זו אינה הפיכה.`
+              : `Are you sure you want to delete the ${pendingDeleteGrant.ticker} grant from ${formatDate(pendingDeleteGrant.grantDate, state.language)}? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel={t.rsu.delete}
+        cancelLabel={t.rsu.cancel}
+        onCancel={() => setPendingDeleteGrant(null)}
+        onConfirm={() => {
+          if (pendingDeleteGrant) {
+            onDeleteGrant(pendingDeleteGrant.id);
+          }
+          setPendingDeleteGrant(null);
+        }}
+      />
     </div>
   );
 }

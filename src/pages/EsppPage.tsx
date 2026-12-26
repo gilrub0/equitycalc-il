@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Info, Loader2, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { calculateEsppFromUnits } from '../engine/taxEngine';
 import type { AppState, EsppLot } from '../engine/types';
 import { lookupTickerQuote } from '../services/stockService';
@@ -31,6 +32,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
   const isHe = state.language === 'he';
   const todayISO = new Date().toISOString().slice(0, 10);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [pendingDeleteLot, setPendingDeleteLot] = useState<EsppLot | null>(null);
   const [ticker, setTicker] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(todayISO);
   const [unitsBought, setUnitsBought] = useState(0);
@@ -711,7 +713,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
-                            onClick={() => onDeleteLot(lot.id)}
+                            onClick={() => setPendingDeleteLot(lot)}
                             title={labels.delete}
                             aria-label={labels.delete}
                             className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
@@ -728,6 +730,27 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        open={pendingDeleteLot !== null}
+        title={isHe ? 'מחיקת מנת ESPP?' : 'Delete ESPP Lot?'}
+        message={
+          pendingDeleteLot
+            ? isHe
+              ? `האם אתה בטוח שברצונך למחוק את מנת ${pendingDeleteLot.ticker} מתאריך ${formatDate(pendingDeleteLot.purchaseDate, state.language)}? פעולה זו אינה הפיכה.`
+              : `Are you sure you want to delete the ${pendingDeleteLot.ticker} lot from ${formatDate(pendingDeleteLot.purchaseDate, state.language)}? This action cannot be undone.`
+            : ''
+        }
+        confirmLabel={labels.delete}
+        cancelLabel={labels.cancel}
+        onCancel={() => setPendingDeleteLot(null)}
+        onConfirm={() => {
+          if (pendingDeleteLot) {
+            onDeleteLot(pendingDeleteLot.id);
+          }
+          setPendingDeleteLot(null);
+        }}
+      />
     </div>
   );
 }
