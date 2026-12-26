@@ -254,7 +254,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                       )}
                     </div>
                     <p className="mt-1 text-xs text-slate-500">
-                      {grant.companyName || grant.ticker} · {t.rsu.grantDate}:{' '}
+                      <bdi>{grant.companyName || grant.ticker}</bdi> · {t.rsu.grantDate}:{' '}
                       {formatDate(grant.grantDate, state.language)}
                       {v.nextVestDateISO && (
                         <>
@@ -287,7 +287,11 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                   <div className="mt-4">
                     <div className="flex items-center justify-between text-xs text-slate-500">
                       <span>
-                        {t.rsu.held}: {nowTax.monthsHeld}/{state.taxConfig.section102HoldingMonths} mo
+                        {t.rsu.held}:{' '}
+                        <span className="tabular-nums">
+                          {nowTax.monthsHeld}/{state.taxConfig.section102HoldingMonths}
+                        </span>{' '}
+                        {state.language === 'he' ? 'חודשים' : 'mo'}
                       </span>
                       <span>
                         {t.rsu.unlockDate}: {formatDate(unlockISO, state.language)}

@@ -30,6 +30,18 @@
   }
 }
 
+/* In Hebrew (RTL), keep tabular-nums values aligned with their RTL labels/headers
+   while still isolating numeric/currency character order as LTR. */
+[dir='rtl'] .tabular-nums {
+  text-align: right;
+}
+[dir='rtl'] .tabular-nums.text-center {
+  text-align: center;
+}
+[dir='rtl'] .tabular-nums.text-end {
+  text-align: left;
+}
+
 /* Consistent dark-mode surfaces across all pages, cards, modals, and form controls */
 .dark .bg-slate-50 {
   background-color: #0b1120;

@@ -2,12 +2,12 @@ import type { DisplayCurrency, Language } from '../engine/types';
 
 export function formatILS(amount: number, decimals = 0): string {
   const safe = Number.isFinite(amount) ? amount : 0;
-  return new Intl.NumberFormat('he-IL', {
-    style: 'currency',
-    currency: 'ILS',
+  const sign = safe < 0 ? '-' : '';
+  const num = new Intl.NumberFormat('en-US', {
     maximumFractionDigits: decimals,
     minimumFractionDigits: decimals,
-  }).format(safe);
+  }).format(Math.abs(safe));
+  return `${sign}₪${num}`;
 }
 
 export function formatUSD(amount: number, decimals = 0): string {
