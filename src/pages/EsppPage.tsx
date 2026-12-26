@@ -33,6 +33,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
   const todayISO = new Date().toISOString().slice(0, 10);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [pendingDeleteLot, setPendingDeleteLot] = useState<EsppLot | null>(null);
+  const [taxModalLot, setTaxModalLot] = useState<EsppLot | null>(null);
   const [ticker, setTicker] = useState('');
   const [purchaseDate, setPurchaseDate] = useState(todayISO);
   const [unitsBought, setUnitsBought] = useState(0);
@@ -600,100 +601,17 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                         {formatMoney(lotTax.grossSaleILS, state.currency, fxRate)}
                       </td>
                       <td className="px-4 py-3 text-end">
-                        <span className="group relative inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setTaxModalLot(lot)}
+                          aria-label={labels.resultTitle}
+                          className="inline-flex cursor-pointer items-center justify-end gap-1.5 rounded-sm px-1.5 py-0.5 transition hover:bg-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        >
                           <span className="font-semibold tabular-nums text-amber-600">
                             {formatMoney(lotDueAtSale, state.currency, fxRate)}
                           </span>
-                          <button
-                            type="button"
-                            aria-label={labels.resultTitle}
-                            className="inline-flex cursor-help items-center text-slate-400 transition hover:text-indigo-600 focus:text-indigo-600 focus:outline-none"
-                          >
-                            <Info className="h-3.5 w-3.5" />
-                          </button>
-                          <div className="pointer-events-none invisible absolute bottom-full end-0 z-50 mb-2 w-64 rounded-xl border border-slate-200 bg-white p-3.5 text-start text-xs opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-slate-700 dark:bg-slate-900">
-                            <p className="mb-2 border-b border-slate-100 pb-1.5 font-semibold text-slate-900 dark:border-slate-700 dark:text-white">
-                              {labels.resultTitle}
-                            </p>
-                            <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
-                              <div className="flex justify-between gap-2">
-                                <span>{labels.discountOrdinary}</span>
-                                <span className="tabular-nums font-medium text-slate-900 dark:text-white">
-                                  {formatMoney(lotTax.discountBenefitILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                              <div className="flex justify-between gap-2">
-                                <span>
-                                  {lotTax.capitalLossILS > 0
-                                    ? labels.capitalLoss
-                                    : labels.postPurchaseGain}
-                                </span>
-                                <span className="tabular-nums font-medium text-slate-900 dark:text-white">
-                                  {lotTax.capitalLossILS > 0
-                                    ? `-${formatMoney(lotTax.capitalLossILS, state.currency, fxRate)}`
-                                    : formatMoney(lotTax.capitalGainILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                              <div className="my-1.5 border-t border-slate-100 dark:border-slate-700" />
-                              <div className="flex justify-between gap-2">
-                                <span>{labels.incomeTax}</span>
-                                <span className="tabular-nums">
-                                  {formatMoney(lotTax.incomeTaxOnDiscountILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                              <div className="flex justify-between gap-2">
-                                <span>{labels.blTax}</span>
-                                <span className="tabular-nums">
-                                  {formatMoney(lotTax.bituachLeumiILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                              <div className="flex justify-between gap-2">
-                                <span>{labels.cgtTax}</span>
-                                <span className="tabular-nums">
-                                  {formatMoney(lotTax.capitalGainsTaxILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                              {lotTax.masYesefILS > 0 && (
-                                <div className="flex justify-between gap-2 text-red-600">
-                                  <span>{labels.masYesef}</span>
-                                  <span className="tabular-nums">
-                                    {formatMoney(lotTax.masYesefILS, state.currency, fxRate)}
-                                  </span>
-                                </div>
-                              )}
-                              {lot.benefitTaxPaid && (
-                                <>
-                                  <div className="my-1.5 border-t border-slate-100 dark:border-slate-700" />
-                                  <div className="flex justify-between gap-2 text-emerald-600">
-                                    <span>{labels.alreadyPaid}</span>
-                                    <span className="tabular-nums">
-                                      {formatMoney(lotAlreadyPaid, state.currency, fxRate)}
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between gap-2 font-semibold text-amber-600">
-                                    <span>{labels.dueAtSale}</span>
-                                    <span className="tabular-nums">
-                                      {formatMoney(lotDueAtSale, state.currency, fxRate)}
-                                    </span>
-                                  </div>
-                                </>
-                              )}
-                              <div className="my-1.5 border-t border-slate-200 dark:border-slate-700" />
-                              <div className="flex justify-between gap-2 font-semibold text-slate-900 dark:text-white">
-                                <span>{labels.estimatedTaxes}</span>
-                                <span className="tabular-nums">
-                                  {formatMoney(lotTax.totalTaxILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                              <div className="flex justify-between gap-2 font-semibold text-emerald-600">
-                                <span>{labels.netProfit}</span>
-                                <span className="tabular-nums">
-                                  {formatMoney(lotTax.netProfitILS, state.currency, fxRate)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </span>
+                          <Info className="h-3.5 w-3.5 text-slate-400" />
+                        </button>
                       </td>
                       <td
                         className={`px-4 py-3 text-end font-bold tabular-nums ${
@@ -751,6 +669,140 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
           setPendingDeleteLot(null);
         }}
       />
+
+      {taxModalLot && (() => {
+        const modalTax = calculateEsppFromUnits({
+          unitsBought: taxModalLot.sharesPurchased,
+          purchasePriceUSD: taxModalLot.purchasePriceUSD,
+          purchaseDateFMVUSD: taxModalLot.purchaseDateFMVUSD,
+          offeringStartFMVUSD: taxModalLot.offeringStartFMVUSD,
+          salePriceUSD: taxModalLot.currentPriceUSD,
+          fxAtPurchase: taxModalLot.fxAtPurchase,
+          fxAtSale: fxRate,
+          salary: state.salary,
+          config: state.taxConfig,
+        });
+        const modalAlreadyPaid = taxModalLot.benefitTaxPaid
+          ? modalTax.incomeTaxOnDiscountILS + modalTax.bituachLeumiILS
+          : 0;
+        const modalDueAtSale = Math.max(0, modalTax.totalTaxILS - modalAlreadyPaid);
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+            role="dialog"
+            aria-modal="true"
+            aria-label={labels.resultTitle}
+            onClick={() => setTaxModalLot(null)}
+          >
+            <div
+              className="w-full max-w-sm rounded-md border border-slate-200 bg-white p-5 text-start text-sm shadow-xl dark:border-slate-700 dark:bg-[#0e141b]"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-700">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    {labels.resultTitle}
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {taxModalLot.ticker} · {formatDate(taxModalLot.purchaseDate, state.language)} ·{' '}
+                    {taxModalLot.sharesPurchased} {isHe ? 'מניות' : 'shares'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTaxModalLot(null)}
+                  aria-label={labels.cancel}
+                  className="rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-3.5 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                <div className="flex justify-between gap-3">
+                  <span>{labels.discountOrdinary}</span>
+                  <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                    {formatMoney(modalTax.discountBenefitILS, state.currency, fxRate)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span>
+                    {modalTax.capitalLossILS > 0 ? labels.capitalLoss : labels.postPurchaseGain}
+                  </span>
+                  <span className="font-medium text-slate-900 tabular-nums dark:text-slate-100">
+                    {modalTax.capitalLossILS > 0
+                      ? `-${formatMoney(modalTax.capitalLossILS, state.currency, fxRate)}`
+                      : formatMoney(modalTax.capitalGainILS, state.currency, fxRate)}
+                  </span>
+                </div>
+
+                <div className="my-2 border-t border-slate-100 dark:border-slate-700/70" />
+
+                <div className="flex justify-between gap-3">
+                  <span>{labels.incomeTax}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(modalTax.incomeTaxOnDiscountILS, state.currency, fxRate)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span>{labels.blTax}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(modalTax.bituachLeumiILS, state.currency, fxRate)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <span>{labels.cgtTax}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(modalTax.capitalGainsTaxILS, state.currency, fxRate)}
+                  </span>
+                </div>
+                {modalTax.masYesefILS > 0 && (
+                  <div className="flex justify-between gap-3 text-red-600">
+                    <span>{labels.masYesef}</span>
+                    <span className="tabular-nums">
+                      {formatMoney(modalTax.masYesefILS, state.currency, fxRate)}
+                    </span>
+                  </div>
+                )}
+
+                {taxModalLot.benefitTaxPaid && (
+                  <>
+                    <div className="my-2 border-t border-slate-100 dark:border-slate-700/70" />
+                    <div className="flex justify-between gap-3 text-emerald-600">
+                      <span>{labels.alreadyPaid}</span>
+                      <span className="tabular-nums">
+                        {formatMoney(modalAlreadyPaid, state.currency, fxRate)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between gap-3 font-semibold text-amber-600">
+                      <span>{labels.dueAtSale}</span>
+                      <span className="tabular-nums">
+                        {formatMoney(modalDueAtSale, state.currency, fxRate)}
+                      </span>
+                    </div>
+                  </>
+                )}
+
+                <div className="my-2 border-t border-slate-200 dark:border-slate-700" />
+
+                <div className="flex justify-between gap-3 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <span>{labels.estimatedTaxes}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(modalTax.totalTaxILS, state.currency, fxRate)}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-3 text-sm font-bold text-emerald-600">
+                  <span>{labels.netProfit}</span>
+                  <span className="tabular-nums">
+                    {formatMoney(modalTax.netProfitILS, state.currency, fxRate)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
