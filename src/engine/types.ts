@@ -4,6 +4,14 @@ export type DisplayCurrency = 'ILS' | 'USD';
 export type RsuTrack = '102_capital_gains' | '102_ordinary' | 'non_102';
 export type CompanyType = 'public' | 'private';
 
+export type VestingScheduleId =
+  | '4yr_1yr_cliff_quarterly'
+  | '4yr_1yr_cliff_monthly'
+  | '4yr_quarterly'
+  | '4yr_monthly'
+  | '4yr_annual'
+  | '3yr_annual';
+
 export interface TaxBracket {
   upTo: number | null; // null means Infinity
   rate: number; // e.g. 0.10
@@ -41,11 +49,12 @@ export interface RsuGrant {
   ticker: string;
   companyName: string;
   grantDate: string; // YYYY-MM-DD
-  trusteeDepositDate: string; // YYYY-MM-DD (defaults to grantDate)
+  trusteeDepositDate: string; // YYYY-MM-DD (kept internally, defaults to grantDate)
   companyType: CompanyType; // default 'public'
   track: RsuTrack; // default '102_capital_gains'
+  vestingSchedule?: VestingScheduleId; // default '4yr_1yr_cliff_quarterly'
   totalShares: number;
-  vestedShares: number;
+  vestedShares: number; // computed from grantDate + vestingSchedule + totalShares
   grant30DayAvgUSD: number; // 30-trading-day avg before grant (public companies)
   currentPriceUSD: number;
   nextVestDate?: string;

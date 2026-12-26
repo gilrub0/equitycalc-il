@@ -1,8 +1,24 @@
 import { useState } from 'react';
-import { CheckCircle2, Clock, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Clock, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { calculateRsuSaleTax, getUnlockDateISO } from '../engine/taxEngine';
-import type { AppState, CompanyType, RsuGrant, RsuTrack } from '../engine/types';
+import type {
+  AppState,
+  CompanyType,
+  RsuGrant,
+  RsuTrack,
+  VestingScheduleId,
+} from '../engine/types';
+import {
+  calculateVesting,
+  DEFAULT_VESTING_SCHEDULE,
+  VESTING_PROFILES,
+} from '../engine/vesting';
 import { getTranslations } from '../i18n/translations';
+import {
+  fetch30DayAvgBeforeGrant,
+  getKnownCompanyName,
+  lookupTickerQuote,
+} from '../services/stockService';
 import { formatDate, formatMoney, formatPct, formatUSD } from '../utils/format';
 
 interface RsuPageProps {
@@ -13,19 +29,20 @@ interface RsuPageProps {
   onDeleteGrant: (id: string) => void;
 }
 
-const emptyGrantForm = (): Omit<RsuGrant, 'id'> => {
+const emptyGrantForm = (preset?: Partial<RsuGrant>): Omit<RsuGrant, 'id'> => {
   const today = new Date().toISOString().slice(0, 10);
   return {
-    ticker: '',
-    companyName: '',
+    ticker: preset?.ticker ?? '',
+    companyName: preset?.companyName ?? '',
     grantDate: today,
     trusteeDepositDate: today,
-    companyType: 'public', // user confirmed default: public
-    track: '102_capital_gains',
+    companyType: preset?.companyType ?? 'public', // default: public
+    track: preset?.track ?? '102_capital_gains',
+    vestingSchedule: preset?.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
     totalShares: 100,
-    vestedShares: 100,
-    grant30DayAvgUSD: 100,
-    currentPriceUSD: 120,
+    vestedShares: 0,
+    grant30DayAvgUSD: 0,
+    currentPriceUSD: preset?.currentPriceUSD ?? 0,
     notes: '',
   };
 };
@@ -36,35 +53,106 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [form, setForm] = useState<Omit<RsuGrant, 'id'>>(emptyGrantForm());
+  const [fetchStatus, setFetchStatus] = useState<'idle' | 'loading' | 'ok' | 'partial' | 'error'>(
+    'idle'
+  );
 
-  const openNew = () => {
+  const openNew = (preset?: Partial<RsuGrant>) => {
     setEditingId(null);
-    setForm(emptyGrantForm());
+    setFetchStatus('idle');
+    setForm(emptyGrantForm(preset));
     setShowModal(true);
   };
 
   const openEdit = (g: RsuGrant) => {
     setEditingId(g.id);
+    setFetchStatus('idle');
     const { id: _id, ...rest } = g;
-    setForm(rest);
+    setForm({
+      ...rest,
+      vestingSchedule: rest.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
+    });
     setShowModal(true);
   };
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned: RsuGrant = {
+  const vestingPreview = calculateVesting(
+    form.grantDate,
+    form.totalShares,
+    form.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
+    todayISO
+  );
+
+  const handleAutoFetch = async (tickerOverride?: string, grantDateOverride?: string) => {
+    const sym = (tickerOverride ?? form.ticker).trim().toUpperCase();
+    const gDate = grantDateOverride ?? form.grantDate;
+    if (!sym) return;
+
+    setFetchStatus('loading');
+    const [quote, avg30] = await Promise.all([
+      lookupTickerQuote(sym),
+      form.companyType === 'public' && gDate
+        ? fetch30DayAvgBeforeGrant(sym, gDate)
+        : Promise.resolve({ avgPriceUSD: null, tradingDaysUsed: 0 }),
+    ]);
+
+    setForm((prev) => ({
+      ...prev,
+      ticker: sym,
+      companyName: quote.companyName ?? prev.companyName,
+      currentPriceUSD: quote.currentPriceUSD ?? prev.currentPriceUSD,
+      grant30DayAvgUSD: avg30.avgPriceUSD ?? prev.grant30DayAvgUSD,
+    }));
+
+    if (quote.currentPriceUSD !== null || avg30.avgPriceUSD !== null) {
+      setFetchStatus('ok');
+    } else if (quote.companyName) {
+      setFetchStatus('partial');
+    } else {
+      setFetchStatus('error');
+    }
+  };
+
+  const buildCleanedGrant = (): RsuGrant => {
+    const schedule = form.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE;
+    const total = Math.max(0, Number(form.totalShares) || 0);
+    const v = calculateVesting(form.grantDate, total, schedule, todayISO);
+    return {
       ...form,
       id: editingId ?? `rsu-${Date.now()}`,
       ticker: form.ticker.trim().toUpperCase() || 'RSU',
-      trusteeDepositDate: form.trusteeDepositDate || form.grantDate,
-      totalShares: Math.max(0, Number(form.totalShares) || 0),
-      vestedShares: Math.max(0, Number(form.vestedShares) || 0),
+      companyName: form.companyName.trim() || getKnownCompanyName(form.ticker) || form.ticker.trim().toUpperCase(),
+      trusteeDepositDate: form.grantDate, // internally equals grantDate
+      vestingSchedule: schedule,
+      totalShares: total,
+      vestedShares: v.vestedShares,
+      nextVestDate: v.nextVestDateISO ?? undefined,
       grant30DayAvgUSD: Math.max(0, Number(form.grant30DayAvgUSD) || 0),
       currentPriceUSD: Math.max(0, Number(form.currentPriceUSD) || 0),
     };
+  };
+
+  const handleSave = (e: React.FormEvent, addAnother = false) => {
+    e.preventDefault();
+    const cleaned = buildCleanedGrant();
     if (editingId) onUpdateGrant(cleaned);
     else onAddGrant(cleaned);
-    setShowModal(false);
+
+    if (addAnother) {
+      setEditingId(null);
+      setFetchStatus('idle');
+      setForm(
+        emptyGrantForm({
+          ticker: cleaned.ticker,
+          companyName: cleaned.companyName,
+          companyType: cleaned.companyType,
+          track: cleaned.track,
+          vestingSchedule: cleaned.vestingSchedule,
+          currentPriceUSD: cleaned.currentPriceUSD,
+        })
+      );
+    } else {
+      setShowModal(false);
+    }
   };
 
   return (
@@ -75,7 +163,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
           <p className="mt-1 text-sm text-slate-500">{t.rsu.subtitle}</p>
         </div>
         <button
-          onClick={openNew}
+          onClick={() => openNew()}
           className="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
         >
           <Plus className="h-4 w-4" />
@@ -90,9 +178,13 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
       ) : (
         <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
           {state.rsuGrants.map((grant) => {
+            const schedule = grant.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE;
+            const v = calculateVesting(grant.grantDate, grant.totalShares, schedule, todayISO);
+            const effectiveGrant: RsuGrant = { ...grant, vestedShares: v.vestedShares };
+
             const nowTax = calculateRsuSaleTax({
-              grant,
-              sharesToSell: grant.vestedShares,
+              grant: effectiveGrant,
+              sharesToSell: v.vestedShares,
               salePriceUSD: grant.currentPriceUSD,
               fxRate,
               saleDateISO: todayISO,
@@ -100,8 +192,8 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               config: state.taxConfig,
             });
             const waitTax = calculateRsuSaleTax({
-              grant,
-              sharesToSell: grant.vestedShares,
+              grant: effectiveGrant,
+              sharesToSell: v.vestedShares,
               salePriceUSD: grant.currentPriceUSD,
               fxRate,
               saleDateISO: todayISO,
@@ -109,9 +201,12 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               config: state.taxConfig,
               force102Qualified: true,
             });
-            const progressPct = Math.min(100, (nowTax.monthsHeld / state.taxConfig.section102HoldingMonths) * 100);
+            const progressPct = Math.min(
+              100,
+              (nowTax.monthsHeld / state.taxConfig.section102HoldingMonths) * 100
+            );
             const unlockISO = getUnlockDateISO(
-              grant.trusteeDepositDate || grant.grantDate,
+              grant.grantDate,
               state.taxConfig.section102HoldingMonths
             );
             const savingsILS = Math.max(0, waitTax.netTakeHomeILS - nowTax.netTakeHomeILS);
@@ -149,9 +244,31 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                     <p className="mt-1 text-xs text-slate-500">
                       {grant.companyName || grant.ticker} · {t.rsu.grantDate}:{' '}
                       {formatDate(grant.grantDate, state.language)}
+                      {v.nextVestDateISO && (
+                        <>
+                          {' '}
+                          · {t.rsu.nextVest}: {formatDate(v.nextVestDateISO, state.language)}
+                        </>
+                      )}
                     </p>
                   </div>
                   <div className="flex items-center gap-1">
+                    <button
+                      onClick={() =>
+                        openNew({
+                          ticker: grant.ticker,
+                          companyName: grant.companyName,
+                          companyType: grant.companyType,
+                          track: grant.track,
+                          vestingSchedule: grant.vestingSchedule,
+                          currentPriceUSD: grant.currentPriceUSD,
+                        })
+                      }
+                      className="rounded-lg px-2 py-1 text-xs font-semibold text-indigo-600 transition hover:bg-indigo-50"
+                      title={t.rsu.addAnotherFor}
+                    >
+                      {t.rsu.addAnotherFor}
+                    </button>
                     <button
                       onClick={() => openEdit(grant)}
                       className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-indigo-600"
@@ -196,7 +313,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                   <div>
                     <p className="text-xs text-slate-500">{t.rsu.vestedShares}</p>
                     <p className="font-semibold text-slate-900 tabular-nums">
-                      {grant.vestedShares} / {grant.totalShares}
+                      {v.vestedShares} / {grant.totalShares}
                     </p>
                   </div>
                   <div>
@@ -246,7 +363,9 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                 {grant.track === '102_capital_gains' && !nowTax.is102Qualified && savingsILS > 1 && (
                   <div className="mt-4 flex flex-col gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="text-xs text-slate-700">
-                      <span className="font-semibold text-emerald-800">{t.rsu.potentialSavings}:</span>{' '}
+                      <span className="font-semibold text-emerald-800">
+                        {t.rsu.potentialSavings}:
+                      </span>{' '}
                       {t.rsu.sellEarly} ({formatMoney(nowTax.netTakeHomeILS, state.currency, fxRate)})
                       {' → '}
                       {t.rsu.sellAfter102} ({formatMoney(waitTax.netTakeHomeILS, state.currency, fxRate)})
@@ -266,8 +385,8 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4 backdrop-blur-xs">
           <form
-            onSubmit={handleSave}
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
+            onSubmit={(e) => handleSave(e, false)}
+            className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl"
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <h2 className="text-lg font-bold text-slate-900">
@@ -283,54 +402,152 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
             </div>
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <label className="block text-sm">
+              {/* Ticker + Auto-fetch */}
+              <div className="block text-sm">
                 <span className="font-medium text-slate-700">{t.rsu.ticker}</span>
-                <input
-                  required
-                  type="text"
-                  value={form.ticker}
-                  onChange={(e) => setForm({ ...form, ticker: e.target.value })}
-                  placeholder="GOOGL"
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </label>
+                <div className="mt-1 flex gap-2">
+                  <input
+                    required
+                    type="text"
+                    value={form.ticker}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase();
+                      const known = getKnownCompanyName(val);
+                      setForm((prev) => ({
+                        ...prev,
+                        ticker: val,
+                        companyName: known ?? prev.companyName,
+                      }));
+                    }}
+                    onBlur={() => {
+                      if (form.ticker.trim()) void handleAutoFetch();
+                    }}
+                    placeholder="GOOGL"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase focus:border-indigo-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleAutoFetch()}
+                    disabled={!form.ticker.trim() || fetchStatus === 'loading'}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
+                  >
+                    {fetchStatus === 'loading' ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    )}
+                    {fetchStatus === 'loading' ? t.rsu.fetching : t.rsu.fetchTicker}
+                  </button>
+                </div>
+              </div>
 
+              {/* Company Name (auto-filled, still editable) */}
               <label className="block text-sm">
                 <span className="font-medium text-slate-700">{t.rsu.company}</span>
                 <input
                   type="text"
                   value={form.companyName}
                   onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                  placeholder="Alphabet Inc."
+                  placeholder={t.rsu.companyPlaceholder}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </label>
 
+              {/* Auto-fetch status notice */}
+              {fetchStatus !== 'idle' && fetchStatus !== 'loading' && (
+                <div
+                  className={`rounded-xl px-3 py-2 text-xs font-medium sm:col-span-2 ${
+                    fetchStatus === 'ok'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : fetchStatus === 'partial'
+                      ? 'bg-amber-50 text-amber-800'
+                      : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {fetchStatus === 'ok'
+                    ? t.rsu.fetchOk
+                    : fetchStatus === 'partial'
+                    ? t.rsu.fetchNameOnly
+                    : t.rsu.fetchFailed}
+                </div>
+              )}
+
+              {/* Grant Date (replaces separate Trustee Deposit Date) */}
               <label className="block text-sm">
                 <span className="font-medium text-slate-700">{t.rsu.grantDate}</span>
                 <input
                   required
                   type="date"
                   value={form.grantDate}
-                  onChange={(e) =>
-                    setForm({
-                      ...form,
-                      grantDate: e.target.value,
-                      trusteeDepositDate: e.target.value,
-                    })
-                  }
+                  onChange={(e) => {
+                    const nextDate = e.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      grantDate: nextDate,
+                      trusteeDepositDate: nextDate,
+                    }));
+                  }}
+                  onBlur={() => {
+                    if (form.ticker.trim() && form.companyType === 'public') {
+                      void handleAutoFetch(form.ticker, form.grantDate);
+                    }
+                  }}
                   className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </label>
 
+              {/* Total Shares */}
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.depositDate}</span>
+                <span className="font-medium text-slate-700">{t.rsu.totalShares}</span>
                 <input
-                  type="date"
-                  value={form.trusteeDepositDate}
-                  onChange={(e) => setForm({ ...form, trusteeDepositDate: e.target.value })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  required
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={form.totalShares}
+                  onChange={(e) => setForm({ ...form, totalShares: Number(e.target.value) })}
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
                 />
+              </label>
+
+              {/* Vesting Schedule Profile */}
+              <label className="block text-sm sm:col-span-2">
+                <span className="font-medium text-slate-700">{t.rsu.vestingSchedule}</span>
+                <select
+                  value={form.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE}
+                  onChange={(e) =>
+                    setForm({ ...form, vestingSchedule: e.target.value as VestingScheduleId })
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                >
+                  {VESTING_PROFILES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {state.language === 'he' ? p.labelHe : p.labelEn}
+                    </option>
+                  ))}
+                </select>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                  <span>
+                    {t.rsu.vestingPreview}:{' '}
+                    <strong className="tabular-nums text-emerald-700">
+                      {vestingPreview.vestedShares} {t.rsu.vestedShares}
+                    </strong>{' '}
+                    ·{' '}
+                    <strong className="tabular-nums text-slate-700">
+                      {vestingPreview.unvestedShares} {t.rsu.unvestedShares}
+                    </strong>
+                  </span>
+                  <span>
+                    {vestingPreview.isFullyVested
+                      ? t.rsu.fullyVested
+                      : vestingPreview.nextVestDateISO
+                      ? `${t.rsu.nextVest}: ${formatDate(
+                          vestingPreview.nextVestDateISO,
+                          state.language
+                        )}`
+                      : ''}
+                  </span>
+                </div>
               </label>
 
               <label className="block text-sm">
@@ -361,32 +578,6 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               </label>
 
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.totalShares}</span>
-                <input
-                  required
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={form.totalShares}
-                  onChange={(e) => setForm({ ...form, totalShares: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </label>
-
-              <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.vestedShares}</span>
-                <input
-                  required
-                  type="number"
-                  min={0}
-                  step="any"
-                  value={form.vestedShares}
-                  onChange={(e) => setForm({ ...form, vestedShares: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </label>
-
-              <label className="block text-sm">
                 <span className="font-medium text-slate-700">{t.rsu.avg30}</span>
                 <input
                   required
@@ -396,7 +587,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                   disabled={form.companyType === 'private'}
                   value={form.grant30DayAvgUSD}
                   onChange={(e) => setForm({ ...form, grant30DayAvgUSD: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-400 focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums disabled:bg-slate-100 disabled:text-slate-400 focus:border-indigo-500 focus:outline-none"
                 />
               </label>
 
@@ -409,12 +600,12 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                   step="0.01"
                   value={form.currentPriceUSD}
                   onChange={(e) => setForm({ ...form, currentPriceUSD: Number(e.target.value) })}
-                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-indigo-500 focus:outline-none"
                 />
               </label>
             </div>
 
-            <div className="mt-6 flex items-center justify-end gap-3">
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
@@ -422,6 +613,15 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               >
                 {t.rsu.cancel}
               </button>
+              {!editingId && (
+                <button
+                  type="button"
+                  onClick={(e) => handleSave(e, true)}
+                  className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+                >
+                  {t.rsu.saveAndAddAnother}
+                </button>
+              )}
               <button
                 type="submit"
                 className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"

@@ -1,6 +1,7 @@
 import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Wallet } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { calculateEsppTax, calculateRsuSaleTax } from '../engine/taxEngine';
+import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState, TaxBreakdownResult } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
 import { formatDate, formatILS, formatMoney, formatPct, formatSecondaryMoney } from '../utils/format';
@@ -15,7 +16,14 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
   const t = getTranslations(state.language);
   const todayISO = new Date().toISOString().slice(0, 10);
 
-  const rsuCalcs = state.rsuGrants.map((grant) => {
+  const rsuCalcs = state.rsuGrants.map((rawGrant) => {
+    const v = calculateVesting(
+      rawGrant.grantDate,
+      rawGrant.totalShares,
+      rawGrant.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
+      todayISO
+    );
+    const grant = { ...rawGrant, vestedShares: v.vestedShares };
     const nowTax = calculateRsuSaleTax({
       grant,
       sharesToSell: grant.vestedShares,

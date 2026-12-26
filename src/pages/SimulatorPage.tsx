@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { calculateEsppTax, calculateRsuSaleTax } from '../engine/taxEngine';
+import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
 import { formatMoney, formatPct, formatSecondaryMoney } from '../utils/format';
@@ -15,14 +16,23 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
 
   const sharesWord = state.language === 'he' ? 'מניות' : 'shares';
   const sources = [
-    ...state.rsuGrants.map((g) => ({
-      key: `rsu:${g.id}`,
-      type: 'rsu' as const,
-      label: `RSU · ${g.ticker} (${g.vestedShares} ${sharesWord})`,
-      maxShares: g.vestedShares,
-      defaultPrice: g.currentPriceUSD,
-      grant: g,
-    })),
+    ...state.rsuGrants.map((raw) => {
+      const v = calculateVesting(
+        raw.grantDate,
+        raw.totalShares,
+        raw.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE,
+        todayISO
+      );
+      const g = { ...raw, vestedShares: v.vestedShares };
+      return {
+        key: `rsu:${g.id}`,
+        type: 'rsu' as const,
+        label: `RSU · ${g.ticker} (${g.vestedShares} ${sharesWord})`,
+        maxShares: g.vestedShares,
+        defaultPrice: g.currentPriceUSD,
+        grant: g,
+      };
+    }),
     ...state.esppLots.map((l) => ({
       key: `espp:${l.id}`,
       type: 'espp' as const,
