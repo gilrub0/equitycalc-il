@@ -19,7 +19,6 @@ import type {
   FxState,
   RsuGrant,
   SalaryProfile,
-  TaxConfig,
   ThemeMode,
 } from './engine/types';
 import { getTranslations } from './i18n/translations';
@@ -174,9 +173,6 @@ export function App() {
 
   const handleUpdateFx = (fxPatch: Partial<FxState>) =>
     setState((prev) => ({ ...prev, fx: { ...prev.fx, ...fxPatch } }));
-
-  const handleUpdateTaxConfig = (taxConfig: TaxConfig) =>
-    setState((prev) => ({ ...prev, taxConfig }));
 
   const themeOptions: Array<{ id: ThemeMode; icon: typeof Sun; title: string }> = [
     { id: 'system', icon: Monitor, title: state.language === 'he' ? 'מערכת' : 'System' },
@@ -356,7 +352,6 @@ export function App() {
               onUpdateSalary={handleUpdateSalary}
               onUpdateFx={handleUpdateFx}
               onRefreshFx={() => void refreshLiveFx()}
-              onUpdateTaxConfig={handleUpdateTaxConfig}
             />
           )}
           {activeTab === 'backup' && (

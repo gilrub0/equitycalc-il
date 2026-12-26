@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, RefreshCw, RotateCcw } from 'lucide-react';
-import { DEFAULT_TAX_CONFIG_2026 } from '../engine/taxConstants';
+import { ChevronDown, ChevronUp, RefreshCw } from 'lucide-react';
 import { getAnnualBaseIncomeILS } from '../engine/taxEngine';
-import type { AppState, FxState, SalaryProfile, TaxConfig } from '../engine/types';
+import type { AppState, FxState, SalaryProfile } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
 import { formatILS } from '../utils/format';
 
@@ -12,7 +11,6 @@ interface SettingsPageProps {
   onUpdateSalary: (salary: SalaryProfile) => void;
   onUpdateFx: (fx: Partial<FxState>) => void;
   onRefreshFx: () => void;
-  onUpdateTaxConfig: (cfg: TaxConfig) => void;
 }
 
 const MONTHS_EN = [
@@ -51,7 +49,6 @@ export function SettingsPage({
   onUpdateSalary,
   onUpdateFx,
   onRefreshFx,
-  onUpdateTaxConfig,
 }: SettingsPageProps) {
   const t = getTranslations(state.language);
   const isHe = state.language === 'he';
@@ -375,17 +372,7 @@ export function SettingsPage({
 
       {/* 2026 Israeli Tax Brackets */}
       <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900">{t.settings.bracketsSection}</h2>
-          <button
-            type="button"
-            onClick={() => onUpdateTaxConfig(structuredClone(DEFAULT_TAX_CONFIG_2026))}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t.settings.resetDefaults}
-          </button>
-        </div>
+        <h2 className="text-base font-semibold text-slate-900">{t.settings.bracketsSection}</h2>
 
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[400px] text-start text-sm">
