@@ -488,8 +488,8 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
         {state.esppLots.length === 0 ? (
           <p className="p-6 text-center text-sm text-slate-500">{labels.noLots}</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[600px] text-start text-sm">
+          <div className="overflow-x-auto lg:overflow-visible">
+            <table className="w-full min-w-[680px] text-start text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
                   <th className="px-5 py-3 text-start">{labels.ticker}</th>
@@ -497,47 +497,140 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                   <th className="px-5 py-3 text-end">{labels.unitsLabel}</th>
                   <th className="px-5 py-3 text-end">{labels.paidPrice}</th>
                   <th className="px-5 py-3 text-end">{labels.totalPaid}</th>
+                  <th className="px-5 py-3 text-end">{labels.estimatedTaxes}</th>
                   <th className="px-5 py-3 text-end">{labels.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {state.esppLots.map((lot) => (
-                  <tr key={lot.id}>
-                    <td className="px-5 py-3 font-semibold text-slate-900">{lot.ticker}</td>
-                    <td className="px-5 py-3 text-slate-600">
-                      {formatDate(lot.purchaseDate, state.language)}
-                    </td>
-                    <td className="px-5 py-3 text-end tabular-nums text-slate-900">
-                      {lot.sharesPurchased}
-                    </td>
-                    <td className="px-5 py-3 text-end tabular-nums text-slate-700">
-                      {formatUSD(lot.purchasePriceUSD, 2)}
-                    </td>
-                    <td className="px-5 py-3 text-end tabular-nums text-slate-600">
-                      {formatILS(lot.actualCostILS, 0)}
-                    </td>
-                    <td className="px-5 py-3 text-end">
-                      <div className="inline-flex items-center gap-1">
-                        <button
-                          onClick={() => handleEditLot(lot)}
-                          title={labels.edit}
-                          aria-label={labels.edit}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-teal-600"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => onDeleteLot(lot.id)}
-                          title={labels.delete}
-                          aria-label={labels.delete}
-                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                {state.esppLots.map((lot) => {
+                  const lotTax = calculateEsppFromUnits({
+                    unitsBought: lot.sharesPurchased,
+                    purchasePriceUSD: lot.purchasePriceUSD,
+                    purchaseDateFMVUSD: lot.purchaseDateFMVUSD,
+                    offeringStartFMVUSD: lot.offeringStartFMVUSD,
+                    salePriceUSD: lot.currentPriceUSD,
+                    fxAtPurchase: lot.fxAtPurchase,
+                    fxAtSale: fxRate,
+                    salary: state.salary,
+                    config: state.taxConfig,
+                  });
+                  return (
+                    <tr key={lot.id}>
+                      <td className="px-5 py-3 font-semibold text-slate-900">{lot.ticker}</td>
+                      <td className="px-5 py-3 text-slate-600">
+                        {formatDate(lot.purchaseDate, state.language)}
+                      </td>
+                      <td className="px-5 py-3 text-end tabular-nums text-slate-900">
+                        {lot.sharesPurchased}
+                      </td>
+                      <td className="px-5 py-3 text-end tabular-nums text-slate-700">
+                        {formatUSD(lot.purchasePriceUSD, 2)}
+                      </td>
+                      <td className="px-5 py-3 text-end tabular-nums text-slate-600">
+                        {formatILS(lot.actualCostILS, 0)}
+                      </td>
+                      <td className="px-5 py-3 text-end">
+                        <span className="group relative inline-flex items-center justify-end gap-1.5">
+                          <span className="font-semibold tabular-nums text-amber-600">
+                            {formatMoney(lotTax.totalTaxILS, state.currency, fxRate)}
+                          </span>
+                          <button
+                            type="button"
+                            aria-label={labels.resultTitle}
+                            className="inline-flex cursor-help items-center text-slate-400 transition hover:text-indigo-600 focus:text-indigo-600 focus:outline-none"
+                          >
+                            <Info className="h-3.5 w-3.5" />
+                          </button>
+                          <div className="pointer-events-none invisible absolute bottom-full end-0 z-50 mb-2 w-64 rounded-xl border border-slate-200 bg-white p-3.5 text-start text-xs opacity-0 shadow-xl transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 dark:border-slate-700 dark:bg-slate-900">
+                            <p className="mb-2 border-b border-slate-100 pb-1.5 font-semibold text-slate-900 dark:border-slate-700 dark:text-white">
+                              {labels.resultTitle}
+                            </p>
+                            <div className="space-y-1.5 text-slate-600 dark:text-slate-300">
+                              <div className="flex justify-between gap-2">
+                                <span>{labels.discountOrdinary}</span>
+                                <span className="tabular-nums font-medium text-slate-900 dark:text-white">
+                                  {formatMoney(lotTax.discountBenefitILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span>
+                                  {lotTax.capitalLossILS > 0
+                                    ? labels.capitalLoss
+                                    : labels.postPurchaseGain}
+                                </span>
+                                <span className="tabular-nums font-medium text-slate-900 dark:text-white">
+                                  {lotTax.capitalLossILS > 0
+                                    ? `-${formatMoney(lotTax.capitalLossILS, state.currency, fxRate)}`
+                                    : formatMoney(lotTax.capitalGainILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                              <div className="my-1.5 border-t border-slate-100 dark:border-slate-700" />
+                              <div className="flex justify-between gap-2">
+                                <span>{labels.incomeTax}</span>
+                                <span className="tabular-nums">
+                                  {formatMoney(lotTax.incomeTaxOnDiscountILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span>{labels.blTax}</span>
+                                <span className="tabular-nums">
+                                  {formatMoney(lotTax.bituachLeumiILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-2">
+                                <span>{labels.cgtTax}</span>
+                                <span className="tabular-nums">
+                                  {formatMoney(lotTax.capitalGainsTaxILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                              {lotTax.masYesefILS > 0 && (
+                                <div className="flex justify-between gap-2 text-red-600">
+                                  <span>{labels.masYesef}</span>
+                                  <span className="tabular-nums">
+                                    {formatMoney(lotTax.masYesefILS, state.currency, fxRate)}
+                                  </span>
+                                </div>
+                              )}
+                              <div className="my-1.5 border-t border-slate-200 dark:border-slate-700" />
+                              <div className="flex justify-between gap-2 font-semibold text-amber-600">
+                                <span>{labels.estimatedTaxes}</span>
+                                <span className="tabular-nums">
+                                  {formatMoney(lotTax.totalTaxILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between gap-2 font-semibold text-emerald-600">
+                                <span>{labels.netProfit}</span>
+                                <span className="tabular-nums">
+                                  {formatMoney(lotTax.netProfitILS, state.currency, fxRate)}
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 text-end">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            onClick={() => handleEditLot(lot)}
+                            title={labels.edit}
+                            aria-label={labels.edit}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-teal-600"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => onDeleteLot(lot.id)}
+                            title={labels.delete}
+                            aria-label={labels.delete}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
