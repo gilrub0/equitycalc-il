@@ -184,7 +184,7 @@ export function App() {
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:flex lg:flex-col">
-        <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5">
+        <div className="flex h-16 items-center gap-3 border-b border-slate-200 px-5">
           <img
             src={`${import.meta.env.BASE_URL}icon.svg`}
             alt="EquityCalc IL"
@@ -223,7 +223,7 @@ export function App() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Top Bar */}
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
+        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6 lg:h-16 lg:flex-nowrap lg:py-0">
           <div className="flex items-center gap-2.5 lg:hidden">
             <img
               src={`${import.meta.env.BASE_URL}icon.svg`}
