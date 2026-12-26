@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Info, Loader2, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { calculateEsppFromUnits } from '../engine/taxEngine';
@@ -687,16 +688,16 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
           : 0;
         const modalDueAtSale = Math.max(0, modalTax.totalTaxILS - modalAlreadyPaid);
 
-        return (
+        return createPortal(
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-3 backdrop-blur-xs sm:p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/50 p-4 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
             aria-label={labels.resultTitle}
             onClick={() => setTaxModalLot(null)}
           >
             <div
-              className="w-full max-w-[min(100%,20rem)] rounded-md border border-slate-200 bg-white p-4 text-start text-sm shadow-xl dark:border-slate-700 dark:bg-[#0e141b]"
+              className="mx-auto w-full max-w-[min(100%,20rem)] rounded-md border border-slate-200 bg-white p-4 text-start text-sm shadow-xl dark:border-slate-700 dark:bg-[#0e141b]"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-2.5 dark:border-slate-700">
@@ -800,7 +801,8 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
                 </div>
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         );
       })()}
     </div>
