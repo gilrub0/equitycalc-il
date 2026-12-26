@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_TAX_CONFIG_2026 } from './taxConstants';
 import {
   calculateAnnualIncomeTaxGross,
+  calculateEsppFromUnits,
   calculateEsppTax,
   calculateIncrementalBituachLeumi,
   calculateIncrementalMasYesef,
@@ -225,5 +226,41 @@ describe('Israeli ESPP Calculations (Whole Shares Only)', () => {
     expect(result.capitalGainILS).toBe(0);
     expect(result.capitalLossILS).toBeGreaterThan(0);
     expect(result.capitalGainsTaxILS).toBe(0);
+  });
+});
+
+describe('calculateEsppFromUnits (Direct Units & Offering Start FMV)', () => {
+  it('uses offeringStartFMV as employee benefit base when set (> 0)', () => {
+    const res = calculateEsppFromUnits({
+      unitsBought: 10,
+      purchasePriceUSD: 85,
+      purchaseDateFMVUSD: 150,
+      offeringStartFMVUSD: 100,
+      salePriceUSD: 160,
+      fxAtPurchase: 4,
+      fxAtSale: 4,
+      salary: baseSalary(35_000),
+      config: DEFAULT_TAX_CONFIG_2026,
+    });
+    expect(res.basePriceUSD).toBe(100);
+    expect(res.discountBenefitILS).toBe(10 * (100 - 85) * 4);
+    expect(res.capitalGainILS).toBe(10 * (160 - 100) * 4);
+  });
+
+  it('falls back to purchaseDateFMV when offeringStartFMV is 0/empty', () => {
+    const res = calculateEsppFromUnits({
+      unitsBought: 10,
+      purchasePriceUSD: 85,
+      purchaseDateFMVUSD: 150,
+      offeringStartFMVUSD: 0,
+      salePriceUSD: 160,
+      fxAtPurchase: 4,
+      fxAtSale: 4,
+      salary: baseSalary(35_000),
+      config: DEFAULT_TAX_CONFIG_2026,
+    });
+    expect(res.basePriceUSD).toBe(150);
+    expect(res.discountBenefitILS).toBe(10 * (150 - 85) * 4);
+    expect(res.capitalGainILS).toBe(10 * (160 - 150) * 4);
   });
 });

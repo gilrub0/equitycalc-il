@@ -5,12 +5,23 @@ import {
   HardDrive,
   Languages,
   LayoutDashboard,
+  Monitor,
+  Moon,
   RefreshCw,
   SlidersHorizontal,
+  Sun,
   TrendingUp,
 } from 'lucide-react';
 import { getActiveFxRate } from './engine/taxEngine';
-import type { AppState, EsppLot, FxState, RsuGrant, SalaryProfile, TaxConfig } from './engine/types';
+import type {
+  AppState,
+  EsppLot,
+  FxState,
+  RsuGrant,
+  SalaryProfile,
+  TaxConfig,
+  ThemeMode,
+} from './engine/types';
 import { getTranslations } from './i18n/translations';
 import { BackupPage } from './pages/BackupPage';
 import { EsppPage } from './pages/EsppPage';
@@ -27,6 +38,7 @@ export function App() {
   const [state, setState] = useState<AppState>(() => loadAppState());
   const [activeTab, setActiveTab] = useState<Tab>('overview');
   const t = getTranslations(state.language);
+  const theme: ThemeMode = state.theme ?? 'system';
 
   const activeFxRate = getActiveFxRate(
     state.fx.overrideEnabled,
@@ -39,6 +51,18 @@ export function App() {
     document.documentElement.dir = state.language === 'he' ? 'rtl' : 'ltr';
     document.documentElement.lang = state.language;
   }, [state.language]);
+
+  // Apply Light / Dark / System theme to <html> and react to OS preference changes
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const shouldBeDark = theme === 'dark' || (theme === 'system' && media.matches);
+      document.documentElement.classList.toggle('dark', shouldBeDark);
+    };
+    apply();
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [theme]);
 
   // Persist to localStorage automatically
   useEffect(() => {
@@ -112,12 +136,22 @@ export function App() {
   const handleUpdateTaxConfig = (taxConfig: TaxConfig) =>
     setState((prev) => ({ ...prev, taxConfig }));
 
+  const themeOptions: Array<{ id: ThemeMode; icon: typeof Sun; title: string }> = [
+    { id: 'system', icon: Monitor, title: state.language === 'he' ? 'מערכת' : 'System' },
+    { id: 'light', icon: Sun, title: state.language === 'he' ? 'בהיר' : 'Light' },
+    { id: 'dark', icon: Moon, title: state.language === 'he' ? 'כהה' : 'Dark' },
+  ];
+
   return (
     <div className="flex min-h-screen bg-slate-50 text-slate-900">
       {/* Desktop Sidebar */}
       <aside className="hidden w-64 shrink-0 border-e border-slate-200 bg-white lg:flex lg:flex-col">
         <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-5">
-          <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EquityCalc IL" className="h-9 w-9 rounded-xl shadow-xs" />
+          <img
+            src={`${import.meta.env.BASE_URL}icon.svg`}
+            alt="EquityCalc IL"
+            className="h-9 w-9 rounded-xl shadow-xs"
+          />
           <div>
             <p className="text-base font-bold leading-tight text-slate-900">{t.appName}</p>
             <p className="text-xs text-slate-500">{t.appSubtitle}</p>
@@ -134,24 +168,18 @@ export function App() {
                 onClick={() => setActiveTab(item.id)}
                 className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                   active
-                    ? 'bg-indigo-50 text-indigo-700'
+                    ? 'bg-indigo-50 text-indigo-700 dark:text-indigo-300'
                     : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
-                <Icon className={`h-4 w-4 ${active ? 'text-indigo-600' : 'text-slate-400'}`} />
+                <Icon
+                  className={`h-4 w-4 ${active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}
+                />
                 {item.label}
               </button>
             );
           })}
         </nav>
-
-        <div className="border-t border-slate-100 p-4 text-xs text-slate-500">
-          <div className="flex items-center gap-1.5 text-emerald-700 font-medium">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
-            {t.header.savedLocally}
-          </div>
-          <p className="mt-1 text-slate-400">{t.header.installHint}</p>
-        </div>
       </aside>
 
       {/* Main Column */}
@@ -159,7 +187,11 @@ export function App() {
         {/* Top Bar */}
         <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm sm:px-6">
           <div className="flex items-center gap-2.5 lg:hidden">
-            <img src={`${import.meta.env.BASE_URL}icon.svg`} alt="EquityCalc IL" className="h-8 w-8 rounded-lg" />
+            <img
+              src={`${import.meta.env.BASE_URL}icon.svg`}
+              alt="EquityCalc IL"
+              className="h-8 w-8 rounded-lg"
+            />
             <span className="text-sm font-bold text-slate-900">{t.appName}</span>
           </div>
 
@@ -170,9 +202,9 @@ export function App() {
               title={t.header.refreshRate}
               className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold tabular-nums transition ${
                 state.fx.overrideEnabled
-                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                  ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:text-indigo-300'
                   : state.fx.fetchStatus === 'error'
-                  ? 'border-amber-200 bg-amber-50 text-amber-800'
+                  ? 'border-amber-200 bg-amber-50 text-amber-800 dark:text-amber-300'
                   : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
               }`}
             >
@@ -185,9 +217,38 @@ export function App() {
               ) : state.fx.fetchStatus === 'error' ? (
                 <span className="hidden sm:inline">· {t.header.rateUnavailable}</span>
               ) : state.fx.liveRate ? (
-                <span className="hidden text-emerald-600 sm:inline">· {t.header.liveRate}</span>
+                <span className="hidden text-emerald-600 dark:text-emerald-400 sm:inline">
+                  · {t.header.liveRate}
+                </span>
               ) : null}
             </button>
+
+            {/* Theme Switcher (System / Light / Dark) */}
+            <div
+              className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5"
+              role="group"
+              aria-label="Theme"
+            >
+              {themeOptions.map((opt) => {
+                const Icon = opt.icon;
+                const active = theme === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    title={opt.title}
+                    onClick={() => setState((prev) => ({ ...prev, theme: opt.id }))}
+                    className={`rounded-full p-1.5 transition ${
+                      active
+                        ? 'bg-white text-indigo-600 shadow-xs dark:text-indigo-300'
+                        : 'text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </button>
+                );
+              })}
+            </div>
 
             {/* Currency Toggle */}
             <div className="inline-flex rounded-full border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
@@ -216,7 +277,7 @@ export function App() {
               }
               className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >
-              <Languages className="h-3.5 w-3.5 text-indigo-600" />
+              <Languages className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" />
               {state.language === 'en' ? 'עברית' : 'EN'}
             </button>
           </div>
@@ -274,11 +335,11 @@ export function App() {
               key={item.id}
               onClick={() => setActiveTab(item.id)}
               className={`flex flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-medium transition ${
-                active ? 'text-indigo-600' : 'text-slate-500'
+                active ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-500'
               }`}
             >
               <Icon className="h-5 w-5" />
-              <span className="truncate max-w-[60px]">{item.label.split(' ')[0]}</span>
+              <span className="max-w-[60px] truncate">{item.label.split(' ')[0]}</span>
             </button>
           );
         })}

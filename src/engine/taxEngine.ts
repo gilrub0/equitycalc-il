@@ -418,3 +418,111 @@ export function calculateEsppTax(params: EsppSimulationParams): EsppCalculationR
     annualizedRoiPct,
   };
 }
+
+export interface EsppFromUnitsParams {
+  unitsBought: number; // whole shares
+  purchasePriceUSD: number; // actual price paid per share
+  purchaseDateFMVUSD: number; // FMV on purchase date
+  offeringStartFMVUSD?: number; // optional: if > 0, used as the employee benefit tax base
+  salePriceUSD: number;
+  fxAtPurchase: number;
+  fxAtSale: number;
+  salary: SalaryProfile;
+  config: TaxConfig;
+  withdrawalFeeUSD?: number;
+}
+
+/**
+ * Israeli ESPP tax calculation from known units bought and purchase price.
+ * If offeringStartFMVUSD is provided (> 0), employee benefit (ordinary income) is
+ * measured against offeringStartFMVUSD; otherwise against purchaseDateFMVUSD.
+ */
+export function calculateEsppFromUnits(params: EsppFromUnitsParams): EsppCalculationResult {
+  const {
+    unitsBought,
+    purchasePriceUSD,
+    purchaseDateFMVUSD,
+    offeringStartFMVUSD = 0,
+    salePriceUSD,
+    fxAtPurchase,
+    fxAtSale,
+    salary,
+    config,
+    withdrawalFeeUSD = 0,
+  } = params;
+
+  const safeFxPurchase = fxAtPurchase > 0 ? fxAtPurchase : 3.65;
+  const safeFxSale = fxAtSale > 0 ? fxAtSale : safeFxPurchase;
+  const sharesPurchased = Math.max(0, Math.floor(unitsBought));
+  const paidPrice = Math.max(0, purchasePriceUSD);
+  const marketAtPurchase = Math.max(0, purchaseDateFMVUSD);
+  const salePrice = Math.max(0, salePriceUSD);
+
+  // If Offering Start FMV is set (> 0), use it as the reference price for the employee benefit
+  const benefitBaseFMVUSD = offeringStartFMVUSD > 0 ? offeringStartFMVUSD : marketAtPurchase;
+
+  const actualCostILS = sharesPurchased * paidPrice * safeFxPurchase;
+  const grossSaleUSD = sharesPurchased * salePrice;
+  const grossSaleILS = grossSaleUSD * safeFxSale;
+
+  const discountBenefitILS =
+    sharesPurchased * Math.max(0, benefitBaseFMVUSD - paidPrice) * safeFxPurchase;
+
+  const postPurchaseDiffILS =
+    sharesPurchased * (salePrice * safeFxSale - benefitBaseFMVUSD * safeFxPurchase);
+  const capitalGainILS = Math.max(0, postPurchaseDiffILS);
+  const capitalLossILS = Math.max(0, -postPurchaseDiffILS);
+
+  const incomeTaxOnDiscountILS = calculateIncrementalIncomeTax(salary, discountBenefitILS, config);
+  const bituachLeumiILS = calculateIncrementalBituachLeumi(
+    salary.monthlyGrossSalaryILS,
+    discountBenefitILS,
+    config
+  );
+  const capitalGainsTaxILS = capitalGainILS * config.capitalGainsRate;
+  const masYesefILS = calculateIncrementalMasYesef(
+    salary,
+    discountBenefitILS,
+    capitalGainILS,
+    config
+  );
+
+  const withdrawalFeeILS = Math.max(0, withdrawalFeeUSD) * safeFxSale;
+  const totalTaxILS =
+    incomeTaxOnDiscountILS + bituachLeumiILS + capitalGainsTaxILS + masYesefILS;
+
+  const totalTaxableBenefit = discountBenefitILS + capitalGainILS;
+  const effectiveTaxRatePct =
+    totalTaxableBenefit > 0 ? (totalTaxILS / totalTaxableBenefit) * 100 : 0;
+
+  const netProceedsILS = grossSaleILS - totalTaxILS - withdrawalFeeILS;
+  const netProfitILS = netProceedsILS - actualCostILS;
+  const netProfitUSD = safeFxSale > 0 ? netProfitILS / safeFxSale : 0;
+  const roiPct = actualCostILS > 0 ? (netProfitILS / actualCostILS) * 100 : 0;
+
+  return {
+    totalContributionILS: actualCostILS,
+    basePriceUSD: benefitBaseFMVUSD,
+    purchasePriceUSD: paidPrice,
+    sharesPurchased,
+    actualCostILS,
+    refundILS: 0,
+    grossSaleUSD,
+    grossSaleILS,
+    discountBenefitILS,
+    capitalGainILS,
+    capitalLossILS,
+    incomeTaxOnDiscountILS,
+    bituachLeumiILS,
+    capitalGainsTaxILS,
+    masYesefILS,
+    withdrawalFeeILS,
+    totalTaxILS,
+    effectiveTaxRatePct,
+    netProceedsILS,
+    netProfitILS,
+    netProfitUSD,
+    roiPct,
+    annualizedRoiPct: roiPct,
+  };
+}

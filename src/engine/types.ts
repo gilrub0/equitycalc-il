@@ -1,5 +1,6 @@
 export type Language = 'en' | 'he';
 export type DisplayCurrency = 'ILS' | 'USD';
+export type ThemeMode = 'system' | 'light' | 'dark';
 
 export type RsuTrack = '102_capital_gains' | '102_ordinary' | 'non_102';
 export type CompanyType = 'public' | 'private';
@@ -142,6 +143,7 @@ export interface AppState {
   version: number;
   language: Language;
   currency: DisplayCurrency;
+  theme?: ThemeMode;
   defaultWithdrawalFeeUSD: number;
   stockProxyUrl?: string;
   salary: SalaryProfile;

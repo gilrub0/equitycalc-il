@@ -1,8 +1,7 @@
 import { useState } from 'react';
-import { Save, Trash2 } from 'lucide-react';
-import { calculateEsppTax } from '../engine/taxEngine';
+import { Info, Save, Trash2 } from 'lucide-react';
+import { calculateEsppFromUnits } from '../engine/taxEngine';
 import type { AppState, EsppLot } from '../engine/types';
-import { getTranslations } from '../i18n/translations';
 import { formatDate, formatILS, formatMoney, formatPct, formatUSD } from '../utils/format';
 
 interface EsppPageProps {
@@ -12,85 +11,172 @@ interface EsppPageProps {
   onDeleteLot: (id: string) => void;
 }
 
+function LabelWithInfo({ label, tooltip }: { label: string; tooltip: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+      <span>{label}</span>
+      <span className="group relative inline-flex cursor-help items-center">
+        <Info className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-teal-600" />
+        <span className="pointer-events-none invisible absolute bottom-full start-1/2 z-30 mb-1.5 w-56 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-normal leading-snug text-white opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 rtl:translate-x-1/2">
+          {tooltip}
+        </span>
+      </span>
+    </span>
+  );
+}
+
 export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps) {
-  const t = getTranslations(state.language);
-  const [ticker, setTicker] = useState('GOOGL');
-  const [monthlySalaryILS, setMonthlySalaryILS] = useState(state.salary.monthlyGrossSalaryILS);
-  const [contributionPct, setContributionPct] = useState(10);
-  const [offeringMonths, setOfferingMonths] = useState(6);
-  const [discountPct, setDiscountPct] = useState(15);
-  const [hasLookback, setHasLookback] = useState(true);
-  const [startFMV, setStartFMV] = useState(165);
-  const [purchaseFMV, setPurchaseFMV] = useState(184);
-  const [salePrice, setSalePrice] = useState(196.4);
+  const isHe = state.language === 'he';
+  const [ticker, setTicker] = useState('');
+  const [unitsBought, setUnitsBought] = useState(0);
+  const [purchasePriceUSD, setPurchasePriceUSD] = useState(0);
+  const [purchaseDateFMVUSD, setPurchaseDateFMVUSD] = useState(0);
+  const [offeringStartFMVUSD, setOfferingStartFMVUSD] = useState(0);
+  const [salePriceUSD, setSalePriceUSD] = useState(0);
 
-  const sim = calculateEsppTax({
-    monthlySalaryILS,
-    contributionPct,
-    offeringMonths,
-    discountRate: discountPct / 100,
-    hasLookback,
-    offeringStartFMVUSD: startFMV,
-    purchaseDateFMVUSD: purchaseFMV,
-    salePriceUSD: salePrice,
+  const labels = isHe
+    ? {
+        title: 'תוכנית ESPP וסימולטור',
+        subtitle: 'מעקב לפי כמות מניות ומחיר רכישה · אם הוזן מחיר פתיחה, ההטבה הפירותית מחושבת לפיו',
+        formTitle: 'פרטי רכישה',
+        save: 'שמור',
+        ticker: 'טיקר',
+        tickerInfo: 'סימול המניה בבורסה (לדוגמה: GOOGL, NTAP, MSFT).',
+        units: 'כמות מניות שנרכשו',
+        unitsInfo: 'מספר המניות השלמות שנרכשו עבורך בפועל בתאריך הרכישה.',
+        paidPrice: 'מחיר רכישה למניה ($)',
+        paidPriceInfo: 'המחיר בפועל ששילמת למניה (אחרי הנחת ה-ESPP).',
+        purchaseFMV: 'מחיר שוק ברכישה ($)',
+        purchaseFMVInfo: 'שווי השוק ההוגן (FMV) של המניה ביום שבו בוצעה הרכישה.',
+        startFMV: 'מחיר פתיחה ($ — אופציונלי)',
+        startFMVInfo:
+          'אם הוזן ערך גדול מ-0, מס ההכנסה על הטבת העובד יחושב מול מחיר זה במקום מול מחיר השוק ברכישה.',
+        salePrice: 'מחיר מכירה משוער ($)',
+        salePriceInfo: 'המחיר שבו תרצה להדמות מכירה (נוכחי או עתידי).',
+        resultTitle: 'פירוט מיסוי ישראלי',
+        totalPaid: 'סה״כ ששולם',
+        benefitBase: 'בסיס חישוב הטבה',
+        unitsLabel: 'יחידות',
+        discountOrdinary: 'הטבת עובד (מס שכר)',
+        postPurchaseGain: 'רווח הון (25%)',
+        capitalLoss: 'הפסד הון (0 מס)',
+        incomeTax: 'מס הכנסה פירותי',
+        blTax: 'ביטוח לאומי ובריאות',
+        cgtTax: 'מס רווח הון (25%)',
+        masYesef: 'מס יסף',
+        estimatedTaxes: 'מיסים משוערים',
+        netProfit: 'רווח נטו',
+        roi: 'תשואה (ROI)',
+        quickSale: 'מכירה במחיר רכישה (שוק)',
+        holdMore: 'החזקה (+10% צמיחה)',
+        savedLots: 'מנות ESPP שמורות',
+        noLots: 'אין עדיין מנות ESPP שמורות. הזן פרטים למעלה ולחץ על שמור.',
+        date: 'תאריך',
+        delete: 'מחק',
+        baseStart: 'לפי מחיר פתיחה',
+        basePurchase: 'לפי מחיר רכישה',
+      }
+    : {
+        title: 'ESPP Plans & Calculator',
+        subtitle: 'Track actual units bought & price paid · Setting Offering Start FMV uses it as the employee benefit tax base',
+        formTitle: 'Purchase Details',
+        save: 'Save',
+        ticker: 'Ticker',
+        tickerInfo: 'Stock ticker symbol (e.g., GOOGL, NTAP, MSFT).',
+        units: 'Units Bought (whole)',
+        unitsInfo: 'Number of whole shares actually purchased for you on the purchase date.',
+        paidPrice: 'Purchase Price / Share ($)',
+        paidPriceInfo: 'The actual discounted price per share you paid.',
+        purchaseFMV: 'Purchase Date FMV ($)',
+        purchaseFMVInfo: 'Fair market value (closing price) of the stock on the purchase date.',
+        startFMV: 'Offering Start FMV ($ — optional)',
+        startFMVInfo:
+          'When set (> 0), the employee benefit (ordinary income tax) is calculated against this price instead of the Purchase Date FMV.',
+        salePrice: 'Simulated Sale Price ($)',
+        salePriceInfo: 'Target or current market price per share to simulate selling at.',
+        resultTitle: 'Israeli Tax Breakdown',
+        totalPaid: 'Total Paid',
+        benefitBase: 'Benefit Tax Base',
+        unitsLabel: 'Units',
+        discountOrdinary: 'Employee Benefit (Salary Tax)',
+        postPurchaseGain: 'Capital Gain (25%)',
+        capitalLoss: 'Capital Loss (0 CGT)',
+        incomeTax: 'Ordinary Income Tax',
+        blTax: 'Bituach Leumi & Health',
+        cgtTax: 'Capital Gains Tax (25%)',
+        masYesef: 'Mas Yesef (Surtax)',
+        estimatedTaxes: 'Estimated Israeli Taxes',
+        netProfit: 'Net Profit',
+        roi: 'ROI',
+        quickSale: 'Sell at Purchase FMV',
+        holdMore: 'Hold (+10% Growth)',
+        savedLots: 'Saved ESPP Lots',
+        noLots: 'No saved ESPP lots yet. Enter your purchase details above and click Save.',
+        date: 'Date',
+        delete: 'Delete',
+        baseStart: 'Offering Start FMV',
+        basePurchase: 'Purchase Date FMV',
+      };
+
+  const effectiveSalePrice = salePriceUSD > 0 ? salePriceUSD : purchaseDateFMVUSD;
+
+  const sim = calculateEsppFromUnits({
+    unitsBought,
+    purchasePriceUSD,
+    purchaseDateFMVUSD,
+    offeringStartFMVUSD,
+    salePriceUSD: effectiveSalePrice,
     fxAtPurchase: fxRate,
     fxAtSale: fxRate,
     salary: state.salary,
     config: state.taxConfig,
   });
 
-  const quickSale = calculateEsppTax({
-    monthlySalaryILS,
-    contributionPct,
-    offeringMonths,
-    discountRate: discountPct / 100,
-    hasLookback,
-    offeringStartFMVUSD: startFMV,
-    purchaseDateFMVUSD: purchaseFMV,
-    salePriceUSD: purchaseFMV,
+  const quickSale = calculateEsppFromUnits({
+    unitsBought,
+    purchasePriceUSD,
+    purchaseDateFMVUSD,
+    offeringStartFMVUSD,
+    salePriceUSD: purchaseDateFMVUSD,
     fxAtPurchase: fxRate,
     fxAtSale: fxRate,
     salary: state.salary,
     config: state.taxConfig,
   });
 
-  const holdGrowth = calculateEsppTax({
-    monthlySalaryILS,
-    contributionPct,
-    offeringMonths,
-    discountRate: discountPct / 100,
-    hasLookback,
-    offeringStartFMVUSD: startFMV,
-    purchaseDateFMVUSD: purchaseFMV,
-    salePriceUSD: purchaseFMV * 1.1,
+  const holdGrowth = calculateEsppFromUnits({
+    unitsBought,
+    purchasePriceUSD,
+    purchaseDateFMVUSD,
+    offeringStartFMVUSD,
+    salePriceUSD: purchaseDateFMVUSD * 1.1,
     fxAtPurchase: fxRate,
     fxAtSale: fxRate,
     salary: state.salary,
     config: state.taxConfig,
-    holdMonthsAfterPurchase: 12,
   });
 
   const handleSaveLot = () => {
-    const today = new Date();
-    const start = new Date(today.getFullYear(), today.getMonth() - offeringMonths, today.getDate());
+    const today = new Date().toISOString().slice(0, 10);
+    const wholeUnits = Math.max(0, Math.floor(unitsBought));
     const lot: EsppLot = {
       id: `espp-${Date.now()}`,
       ticker: ticker.trim().toUpperCase() || 'ESPP',
-      offeringStartDate: start.toISOString().slice(0, 10),
-      purchaseDate: today.toISOString().slice(0, 10),
-      offeringMonths,
-      monthlySalarySnapshotILS: monthlySalaryILS,
-      contributionPct,
-      discountRate: discountPct / 100,
-      hasLookback,
-      offeringStartFMVUSD: startFMV,
-      purchaseDateFMVUSD: purchaseFMV,
-      currentPriceUSD: salePrice,
+      offeringStartDate: today,
+      purchaseDate: today,
+      offeringMonths: 0,
+      monthlySalarySnapshotILS: state.salary.monthlyGrossSalaryILS,
+      contributionPct: 0,
+      discountRate: 0,
+      hasLookback: offeringStartFMVUSD > 0,
+      offeringStartFMVUSD: Math.max(0, offeringStartFMVUSD),
+      purchaseDateFMVUSD: Math.max(0, purchaseDateFMVUSD),
+      currentPriceUSD: Math.max(0, effectiveSalePrice),
       fxAtPurchase: fxRate,
-      sharesPurchased: sim.sharesPurchased,
-      purchasePriceUSD: sim.purchasePriceUSD,
+      sharesPurchased: wholeUnits,
+      purchasePriceUSD: Math.max(0, purchasePriceUSD),
       actualCostILS: sim.actualCostILS,
-      refundILS: sim.refundILS,
+      refundILS: 0,
     };
     onAddLot(lot);
   };
@@ -98,139 +184,96 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{t.espp.title}</h1>
-        <p className="mt-1 text-sm text-slate-500">{t.espp.subtitle}</p>
+        <h1 className="text-2xl font-bold tracking-tight text-slate-900">{labels.title}</h1>
+        <p className="mt-1 text-sm text-slate-500">{labels.subtitle}</p>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Inputs Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">{t.espp.calcTitle}</h2>
+            <h2 className="text-base font-semibold text-slate-900">{labels.formTitle}</h2>
             <button
               onClick={handleSaveLot}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-700"
+              disabled={unitsBought <= 0 || purchasePriceUSD <= 0}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
-              {t.espp.saveLot}
+              {labels.save}
             </button>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.espp.ticker}</span>
+              <LabelWithInfo label={labels.ticker} tooltip={labels.tickerInfo} />
               <input
                 type="text"
                 value={ticker}
-                onChange={(e) => setTicker(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
+                onChange={(e) => setTicker(e.target.value.toUpperCase())}
+                placeholder="NTAP"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase focus:border-teal-500 focus:outline-none"
               />
             </label>
 
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.espp.monthlySalary}</span>
+              <LabelWithInfo label={labels.units} tooltip={labels.unitsInfo} />
               <input
                 type="number"
                 min={0}
-                value={monthlySalaryILS}
-                onChange={(e) => setMonthlySalaryILS(Math.max(0, Number(e.target.value)))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
-              />
-            </label>
-
-            <label className="block text-sm sm:col-span-2">
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-slate-700">{t.espp.contributionPct}</span>
-                <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-bold text-teal-700 tabular-nums">
-                  {contributionPct}%
-                </span>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={20}
-                value={contributionPct}
-                onChange={(e) => setContributionPct(Number(e.target.value))}
-                className="mt-2 w-full"
+                step={1}
+                value={unitsBought}
+                onChange={(e) => setUnitsBought(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
               />
             </label>
 
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.espp.offeringMonths}</span>
-              <select
-                value={offeringMonths}
-                onChange={(e) => setOfferingMonths(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
-              >
-                <option value={3}>3</option>
-                <option value={6}>6</option>
-                <option value={12}>12</option>
-                <option value={18}>18</option>
-                <option value={24}>24</option>
-              </select>
-            </label>
-
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.espp.discountRate}</span>
-              <input
-                type="number"
-                min={0}
-                max={50}
-                step={0.5}
-                value={discountPct}
-                onChange={(e) => setDiscountPct(Math.max(0, Math.min(50, Number(e.target.value))))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
-              />
-            </label>
-
-            <div className="flex items-center justify-between rounded-xl border border-slate-200 px-3 py-2.5 sm:col-span-2">
-              <span className="text-sm font-medium text-slate-700">{t.espp.lookback}</span>
-              <button
-                type="button"
-                onClick={() => setHasLookback(!hasLookback)}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                  hasLookback
-                    ? 'bg-teal-600 text-white'
-                    : 'bg-slate-200 text-slate-600'
-                }`}
-              >
-                {hasLookback ? t.espp.on : t.espp.off}
-              </button>
-            </div>
-
-            <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.espp.startFMV}</span>
+              <LabelWithInfo label={labels.paidPrice} tooltip={labels.paidPriceInfo} />
               <input
                 type="number"
                 min={0}
                 step="0.01"
-                value={startFMV}
-                onChange={(e) => setStartFMV(Math.max(0, Number(e.target.value)))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
+                value={purchasePriceUSD}
+                onChange={(e) => setPurchasePriceUSD(Math.max(0, Number(e.target.value) || 0))}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
               />
             </label>
 
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.espp.purchaseFMV}</span>
+              <LabelWithInfo label={labels.purchaseFMV} tooltip={labels.purchaseFMVInfo} />
               <input
                 type="number"
                 min={0}
                 step="0.01"
-                value={purchaseFMV}
-                onChange={(e) => setPurchaseFMV(Math.max(0, Number(e.target.value)))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
+                value={purchaseDateFMVUSD}
+                onChange={(e) => setPurchaseDateFMVUSD(Math.max(0, Number(e.target.value) || 0))}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
               />
             </label>
 
-            <label className="block text-sm sm:col-span-2">
-              <span className="font-medium text-slate-700">{t.espp.salePrice}</span>
+            <label className="block text-sm">
+              <LabelWithInfo label={labels.startFMV} tooltip={labels.startFMVInfo} />
               <input
                 type="number"
                 min={0}
                 step="0.01"
-                value={salePrice}
-                onChange={(e) => setSalePrice(Math.max(0, Number(e.target.value)))}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
+                value={offeringStartFMVUSD}
+                onChange={(e) => setOfferingStartFMVUSD(Math.max(0, Number(e.target.value) || 0))}
+                placeholder="0.00"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
+              />
+            </label>
+
+            <label className="block text-sm">
+              <LabelWithInfo label={labels.salePrice} tooltip={labels.salePriceInfo} />
+              <input
+                type="number"
+                min={0}
+                step="0.01"
+                value={salePriceUSD}
+                onChange={(e) => setSalePriceUSD(Math.max(0, Number(e.target.value) || 0))}
+                placeholder={purchaseDateFMVUSD > 0 ? String(purchaseDateFMVUSD) : '0.00'}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm tabular-nums focus:border-teal-500 focus:outline-none"
               />
             </label>
           </div>
@@ -239,41 +282,38 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         {/* Receipt Breakdown Card */}
         <div className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">{t.espp.resultTitle}</h2>
+            <h2 className="text-base font-semibold text-slate-900">{labels.resultTitle}</h2>
             <div className="mt-4 grid grid-cols-2 gap-4 text-sm sm:grid-cols-3">
               <div>
-                <p className="text-xs text-slate-500">{t.espp.totalContribution}</p>
+                <p className="text-xs text-slate-500">{labels.totalPaid}</p>
                 <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
-                  {formatILS(sim.totalContributionILS)}
+                  {formatMoney(sim.actualCostILS, state.currency, fxRate)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">{t.espp.effectivePurchase}</p>
+                <p className="text-xs text-slate-500">{labels.unitsLabel}</p>
+                <p className="mt-0.5 font-bold text-teal-600 tabular-nums">{sim.sharesPurchased}</p>
+              </div>
+              <div>
+                <p className="text-xs text-slate-500">{labels.benefitBase}</p>
                 <p className="mt-0.5 font-semibold text-slate-900 tabular-nums">
-                  {formatUSD(sim.purchasePriceUSD, 2)}
+                  {formatUSD(sim.basePriceUSD, 2)}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {offeringStartFMVUSD > 0 ? labels.baseStart : labels.basePurchase}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">{t.espp.sharesWhole}</p>
-                <p className="mt-0.5 font-bold text-teal-700 tabular-nums">{sim.sharesPurchased}</p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">{t.espp.refundCash}</p>
-                <p className="mt-0.5 font-medium text-slate-700 tabular-nums">
-                  {formatILS(sim.refundILS, 2)}
-                </p>
-              </div>
-              <div>
-                <p className="text-xs text-slate-500">{t.espp.discountOrdinary}</p>
-                <p className="mt-0.5 font-semibold text-amber-700 tabular-nums">
+                <p className="text-xs text-slate-500">{labels.discountOrdinary}</p>
+                <p className="mt-0.5 font-semibold text-amber-600 tabular-nums">
                   {formatMoney(sim.discountBenefitILS, state.currency, fxRate)}
                 </p>
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <p className="text-xs text-slate-500">
-                  {sim.capitalLossILS > 0 ? t.espp.capitalLoss : t.espp.postPurchaseGain}
+                  {sim.capitalLossILS > 0 ? labels.capitalLoss : labels.postPurchaseGain}
                 </p>
-                <p className="mt-0.5 font-semibold text-indigo-700 tabular-nums">
+                <p className="mt-0.5 font-semibold text-indigo-600 tabular-nums">
                   {sim.capitalLossILS > 0
                     ? `-${formatMoney(sim.capitalLossILS, state.currency, fxRate)}`
                     : formatMoney(sim.capitalGainILS, state.currency, fxRate)}
@@ -281,36 +321,36 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
               </div>
             </div>
 
-            <div className="mt-5 rounded-xl bg-slate-50 p-4 space-y-2 text-sm">
+            <div className="mt-5 space-y-2 rounded-xl bg-slate-50 p-4 text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-600">{t.overview.incomeTaxLabel}</span>
+                <span className="text-slate-600">{labels.incomeTax}</span>
                 <span className="font-medium tabular-nums">
                   {formatMoney(sim.incomeTaxOnDiscountILS, state.currency, fxRate)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600">{t.overview.blLabel}</span>
+                <span className="text-slate-600">{labels.blTax}</span>
                 <span className="font-medium tabular-nums">
                   {formatMoney(sim.bituachLeumiILS, state.currency, fxRate)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600">{t.overview.cgtLabel}</span>
+                <span className="text-slate-600">{labels.cgtTax}</span>
                 <span className="font-medium tabular-nums">
                   {formatMoney(sim.capitalGainsTaxILS, state.currency, fxRate)}
                 </span>
               </div>
               {sim.masYesefILS > 0 && (
                 <div className="flex justify-between">
-                  <span className="text-slate-600">{t.overview.masYesefLabel}</span>
+                  <span className="text-slate-600">{labels.masYesef}</span>
                   <span className="font-medium tabular-nums text-red-600">
                     {formatMoney(sim.masYesefILS, state.currency, fxRate)}
                   </span>
                 </div>
               )}
               <div className="flex justify-between border-t border-slate-200 pt-2 font-semibold">
-                <span className="text-slate-800">{t.espp.estimatedTaxes}</span>
-                <span className="tabular-nums text-amber-700">
+                <span className="text-slate-800">{labels.estimatedTaxes}</span>
+                <span className="tabular-nums text-amber-600">
                   {formatMoney(sim.totalTaxILS, state.currency, fxRate)}
                 </span>
               </div>
@@ -319,7 +359,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
 
           <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4">
             <div>
-              <p className="text-xs font-medium text-slate-500">{t.espp.netProfit}</p>
+              <p className="text-xs font-medium text-slate-500">{labels.netProfit}</p>
               <p
                 className={`text-3xl font-bold tabular-nums ${
                   sim.netProfitILS >= 0 ? 'text-emerald-600' : 'text-red-600'
@@ -329,12 +369,9 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
               </p>
             </div>
             <div className="text-end">
-              <p className="text-xs font-medium text-slate-500">{t.espp.roi}</p>
+              <p className="text-xs font-medium text-slate-500">{labels.roi}</p>
               <p className="text-2xl font-bold text-teal-600 tabular-nums">
                 {formatPct(sim.roiPct)}
-              </p>
-              <p className="text-xs text-slate-500 tabular-nums">
-                {formatPct(sim.annualizedRoiPct)} {t.espp.annualized}
               </p>
             </div>
           </div>
@@ -344,8 +381,8 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
       {/* Quick Sale vs Hold comparison */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">
-            {t.espp.quickSale}
+          <p className="text-xs font-semibold uppercase tracking-wide text-teal-600">
+            {labels.quickSale}
           </p>
           <div className="mt-2 flex items-baseline justify-between">
             <p className="text-2xl font-bold text-slate-900 tabular-nums">
@@ -358,8 +395,8 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         </div>
 
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
-            {t.espp.holdMore}
+          <p className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
+            {labels.holdMore}
           </p>
           <div className="mt-2 flex items-baseline justify-between">
             <p className="text-2xl font-bold text-emerald-600 tabular-nums">
@@ -375,21 +412,21 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
       {/* Saved Lots Table */}
       <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
         <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">{t.espp.savedLots}</h2>
+          <h2 className="text-base font-semibold text-slate-900">{labels.savedLots}</h2>
         </div>
         {state.esppLots.length === 0 ? (
-          <p className="p-6 text-center text-sm text-slate-500">{t.espp.noLots}</p>
+          <p className="p-6 text-center text-sm text-slate-500">{labels.noLots}</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[600px] text-start text-sm">
               <thead>
                 <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
-                  <th className="px-5 py-3 text-start">{t.espp.ticker}</th>
-                  <th className="px-5 py-3 text-start">{t.overview.date}</th>
-                  <th className="px-5 py-3 text-end">{t.espp.sharesWhole}</th>
-                  <th className="px-5 py-3 text-end">{t.espp.effectivePurchase}</th>
-                  <th className="px-5 py-3 text-end">{t.espp.refundCash}</th>
-                  <th className="px-5 py-3 text-end">{t.espp.delete}</th>
+                  <th className="px-5 py-3 text-start">{labels.ticker}</th>
+                  <th className="px-5 py-3 text-start">{labels.date}</th>
+                  <th className="px-5 py-3 text-end">{labels.unitsLabel}</th>
+                  <th className="px-5 py-3 text-end">{labels.paidPrice}</th>
+                  <th className="px-5 py-3 text-end">{labels.totalPaid}</th>
+                  <th className="px-5 py-3 text-end">{labels.delete}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -406,7 +443,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
                       {formatUSD(lot.purchasePriceUSD, 2)}
                     </td>
                     <td className="px-5 py-3 text-end tabular-nums text-slate-600">
-                      {formatILS(lot.refundILS, 2)}
+                      {formatILS(lot.actualCostILS, 0)}
                     </td>
                     <td className="px-5 py-3 text-end">
                       <button

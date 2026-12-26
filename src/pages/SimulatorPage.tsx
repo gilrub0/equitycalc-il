@@ -218,10 +218,12 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
       } else {
         const lot = s.lot;
         const safeFxPurchase = lot.fxAtPurchase > 0 ? lot.fxAtPurchase : fxRate;
+        const benefitBaseUSD =
+          lot.offeringStartFMVUSD > 0 ? lot.offeringStartFMVUSD : lot.purchaseDateFMVUSD;
         const grossSale = qty * Math.max(0, salePriceUSD) * fxRate;
-        const discountPerShareUSD = Math.max(0, lot.purchaseDateFMVUSD - lot.purchasePriceUSD);
+        const discountPerShareUSD = Math.max(0, benefitBaseUSD - lot.purchasePriceUSD);
         const discountBenefit = qty * discountPerShareUSD * safeFxPurchase;
-        const postDiff = qty * (Math.max(0, salePriceUSD) * fxRate - lot.purchaseDateFMVUSD * safeFxPurchase);
+        const postDiff = qty * (Math.max(0, salePriceUSD) * fxRate - benefitBaseUSD * safeFxPurchase);
         grossILS += grossSale;
         ordinaryILS += discountBenefit;
         capitalGainILS += Math.max(0, postDiff);

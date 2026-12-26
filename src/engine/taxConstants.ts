@@ -43,6 +43,7 @@ export function createEmptyState(): AppState {
     version: 1,
     language: 'en',
     currency: 'ILS',
+    theme: 'system',
     defaultWithdrawalFeeUSD: DEFAULT_WITHDRAWAL_FEE_USD,
     stockProxyUrl: DEFAULT_STOCK_PROXY_URL,
     salary: { ...DEFAULT_SALARY_PROFILE },

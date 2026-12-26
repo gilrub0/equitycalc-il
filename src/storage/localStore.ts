@@ -29,6 +29,10 @@ export function loadAppState(): AppState {
       version: 1,
       language: parsed.language === 'he' ? 'he' : 'en',
       currency: parsed.currency === 'USD' ? 'USD' : 'ILS',
+      theme:
+        parsed.theme === 'light' || parsed.theme === 'dark' || parsed.theme === 'system'
+          ? parsed.theme
+          : 'system',
       defaultWithdrawalFeeUSD:
         typeof parsed.defaultWithdrawalFeeUSD === 'number' ? parsed.defaultWithdrawalFeeUSD : 25,
       stockProxyUrl:

@@ -1,6 +1,6 @@
 import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Wallet } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { calculateEsppTax, calculateRsuSaleTax } from '../engine/taxEngine';
+import { calculateEsppFromUnits, calculateRsuSaleTax } from '../engine/taxEngine';
 import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState, TaxBreakdownResult } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
@@ -51,14 +51,11 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
   });
 
   const esppCalcs = state.esppLots.map((lot) => {
-    const res = calculateEsppTax({
-      monthlySalaryILS: lot.monthlySalarySnapshotILS,
-      contributionPct: lot.contributionPct,
-      offeringMonths: lot.offeringMonths,
-      discountRate: lot.discountRate,
-      hasLookback: lot.hasLookback,
-      offeringStartFMVUSD: lot.offeringStartFMVUSD,
+    const res = calculateEsppFromUnits({
+      unitsBought: lot.sharesPurchased,
+      purchasePriceUSD: lot.purchasePriceUSD,
       purchaseDateFMVUSD: lot.purchaseDateFMVUSD,
+      offeringStartFMVUSD: lot.offeringStartFMVUSD,
       salePriceUSD: lot.currentPriceUSD,
       fxAtPurchase: lot.fxAtPurchase,
       fxAtSale: fxRate,
