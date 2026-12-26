@@ -27,15 +27,16 @@ jobs:
             const branch = context.payload.pull_request.head.ref;
             console.log(`Checking PR branch: ${branch}`);
 
-            // Match issue IDs such as:
-            //   123-fix-bug, issue-123, feat/123-title, fix/#123-thing, bugfix/issue_123
-            const matches = [...branch.matchAll(/(?:^|[\/_-]|issue[-_#]?|#)(\d+)(?=$|[\/_-])/gi)];
+            // Require GH-<number> format, e.g.:
+            //   GH-123, feature/GH-123, bugfix/GH-123, feature/GH-123-short-desc
+            // Rejects: bug-123, fix/123, feat/issue-123
+            const matches = [...branch.matchAll(/(?:^|[\/_-])GH-(\d+)(?=$|[\/_-])/g)];
             const candidateIds = [...new Set(matches.map((m) => Number(m[1])).filter((n) => n > 0))];
 
             if (candidateIds.length === 0) {
               core.setFailed(
-                `Branch name "${branch}" must include an issue ID (for example: "feat/12-add-feature" or "fix/issue-12-bug"). ` +
-                `Please open an issue first and rename/recreate your branch with its ID.`
+                `Branch name "${branch}" must include an issue ID in the format "GH-<number>" (for example: "feature/GH-123" or "bugfix/GH-123"). ` +
+                `Branches like "bug-123" are not accepted. Please open an issue first and rename/recreate your branch with its GH-<id>.`
               );
               return;
             }

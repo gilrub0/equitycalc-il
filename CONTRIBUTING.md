@@ -5,13 +5,13 @@ Thank you for contributing! Direct pushes to `main` are restricted to the reposi
 1. **Open an Issue**
    Create an issue describing the bug, feature, or improvement and note its issue ID (for example, `#12`).
 
-2. **Create a Branch Containing the Issue ID**
-   Branch off `main` using a name that includes the issue number, such as:
-   - `feat/12-short-description`
-   - `fix/issue-12-short-description`
-   - `12-short-description`
+2. **Create a Branch Containing the Issue ID (`GH-<id>`)**
+   Branch off `main` using a name that includes the issue ID in `GH-<number>` format, such as:
+   - `feature/GH-12` or `feature/GH-12-short-description`
+   - `bugfix/GH-12` or `bugfix/GH-12-short-description`
+   - `GH-12`
 
-   A GitHub Actions check (`verify-issue-branch`) automatically verifies that the branch contains a valid issue ID in this repository.
+   Branches without the `GH-` prefix (e.g. `bug-12`) are rejected automatically by the `verify-issue-branch` GitHub Actions check, which also confirms the issue exists in this repository.
 
 3. **Open a Pull Request**
    Target `main`, reference the issue (e.g. `Closes #12`), and wait for:
