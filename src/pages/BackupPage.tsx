@@ -1,13 +1,9 @@
 import { useRef, useState } from 'react';
-import { Database, Download, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { Download, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { createEmptyState, createSampleState } from '../engine/taxConstants';
 import type { AppState } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
-import {
-  downloadGrantsCsv,
-  downloadJsonBackup,
-  getStorageSizeBytes,
-} from '../storage/localStore';
+import { downloadGrantsCsv, downloadJsonBackup } from '../storage/localStore';
 
 interface BackupPageProps {
   state: AppState;
@@ -18,9 +14,6 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
   const t = getTranslations(state.language);
   const fileRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
-  const bytes = getStorageSizeBytes();
-  const kb = (bytes / 1024).toFixed(1);
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -54,14 +47,7 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
         <p className="mt-1 text-sm text-slate-500">{t.backup.subtitle}</p>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
-            <Database className="h-4 w-4 text-emerald-600" />
-            {t.backup.storageUsed}
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{kb} KB</p>
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
           <p className="text-xs font-medium text-slate-500">{t.backup.rsuCount}</p>
           <p className="mt-2 text-2xl font-bold text-indigo-600 tabular-nums">
@@ -91,35 +77,63 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <button
           onClick={() => downloadJsonBackup(state)}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-indigo-200 bg-indigo-600 px-5 py-4 text-sm font-semibold text-white shadow-xs transition hover:bg-indigo-700"
+          className="group flex items-start gap-4 rounded-2xl border border-indigo-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-indigo-400 hover:shadow-md dark:border-indigo-500/35 dark:hover:border-indigo-400/70"
         >
-          <Download className="h-4 w-4" />
-          {t.backup.exportJson}
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 transition group-hover:bg-indigo-600 group-hover:text-white dark:bg-indigo-500/20 dark:text-indigo-300 dark:group-hover:bg-indigo-500 dark:group-hover:text-white">
+            <Download className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-slate-900">{t.backup.exportJson}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+              {t.backup.exportJsonDesc}
+            </span>
+          </span>
         </button>
 
         <button
           onClick={() => fileRef.current?.click()}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50"
+          className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md dark:hover:border-emerald-400/60"
         >
-          <Upload className="h-4 w-4 text-indigo-600" />
-          {t.backup.importJson}
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition group-hover:bg-emerald-600 group-hover:text-white dark:bg-emerald-500/20 dark:text-emerald-300 dark:group-hover:bg-emerald-500 dark:group-hover:text-white">
+            <Upload className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-slate-900">{t.backup.importJson}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+              {t.backup.importJsonDesc}
+            </span>
+          </span>
         </button>
         <input ref={fileRef} type="file" accept=".json,application/json" onChange={handleImport} className="hidden" />
 
         <button
           onClick={() => downloadGrantsCsv(state)}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50"
+          className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:hover:border-teal-400/60"
         >
-          <FileSpreadsheet className="h-4 w-4 text-teal-600" />
-          {t.backup.exportCsv}
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600 transition group-hover:bg-teal-600 group-hover:text-white dark:bg-teal-500/20 dark:text-teal-300 dark:group-hover:bg-teal-500 dark:group-hover:text-white">
+            <FileSpreadsheet className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-slate-900">{t.backup.exportCsv}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+              {t.backup.exportCsvDesc}
+            </span>
+          </span>
         </button>
 
         <button
           onClick={() => onReplaceState(createSampleState())}
-          className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-4 text-sm font-semibold text-slate-800 shadow-xs transition hover:bg-slate-50"
+          className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md dark:hover:border-amber-400/60"
         >
-          <RotateCcw className="h-4 w-4 text-slate-600" />
-          {t.backup.resetSample}
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition group-hover:bg-amber-500 group-hover:text-white dark:bg-amber-500/20 dark:text-amber-300 dark:group-hover:bg-amber-500 dark:group-hover:text-white">
+            <RotateCcw className="h-5 w-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-slate-900">{t.backup.resetSample}</span>
+            <span className="mt-0.5 block text-xs leading-relaxed text-slate-500">
+              {t.backup.resetSampleDesc}
+            </span>
+          </span>
         </button>
       </div>
 
