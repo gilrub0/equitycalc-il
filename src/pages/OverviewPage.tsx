@@ -105,10 +105,12 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
   const chartData = [
     { name: t.overview.netLabel, value: Math.round(totalNetILS), color: '#10B981' },
     { name: t.overview.incomeTaxLabel, value: Math.round(totalIncomeTaxILS), color: '#F59E0B' },
-    { name: t.overview.cgtLabel, value: Math.round(totalCgtILS), color: '#4F46E5' },
-    { name: t.overview.blLabel, value: Math.round(totalBlILS), color: '#64748B' },
-    { name: t.overview.masYesefLabel, value: Math.round(totalMasYesefILS), color: '#EF4444' },
+    { name: t.overview.cgtLabel, value: Math.round(totalCgtILS), color: '#6366F1' },
+    { name: t.overview.blLabel, value: Math.round(totalBlILS), color: '#94A3B8' },
+    { name: t.overview.masYesefLabel, value: Math.round(totalMasYesefILS), color: '#F43F5E' },
   ].filter((d) => d.value > 0);
+
+  const netSharePct = totalGrossILS > 0 ? (totalNetILS / totalGrossILS) * 100 : 0;
 
   const renderStatusPill = (nowTax: TaxBreakdownResult, track: string) => {
     if (track !== '102_capital_gains') {
@@ -209,37 +211,76 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
             </div>
           ) : (
             <div className="mt-4 flex flex-col items-center gap-6 sm:flex-row">
-              <div className="h-52 w-52 shrink-0">
+              <div className="relative h-56 w-56 shrink-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
                       data={chartData}
                       dataKey="value"
                       nameKey="name"
-                      innerRadius={56}
-                      outerRadius={86}
-                      paddingAngle={2}
+                      innerRadius={64}
+                      outerRadius={92}
+                      paddingAngle={3}
+                      cornerRadius={6}
+                      stroke="none"
+                      isAnimationActive={true}
                     >
                       {chartData.map((entry) => (
-                        <Cell key={entry.name} fill={entry.color} />
+                        <Cell key={entry.name} fill={entry.color} stroke="none" />
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(val: unknown) =>
-                        formatMoney(Number(val) || 0, state.currency, fxRate)
-                      }
+                      content={({ active, payload }) => {
+                        if (!active || !payload || payload.length === 0) return null;
+                        const entry = payload[0].payload as {
+                          name: string;
+                          value: number;
+                          color: string;
+                        };
+                        const pct = totalGrossILS > 0 ? (entry.value / totalGrossILS) * 100 : 0;
+                        return (
+                          <div className="rounded-xl border border-slate-200 bg-white/95 px-3.5 py-2.5 shadow-lg backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900/95">
+                            <div className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: entry.color }}
+                              />
+                              <span>{entry.name}</span>
+                            </div>
+                            <div className="mt-1 flex items-baseline gap-2.5 tabular-nums">
+                              <span className="text-sm font-bold text-slate-900 dark:text-white">
+                                {formatMoney(entry.value, state.currency, fxRate)}
+                              </span>
+                              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                {formatPct(pct)}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-xl font-bold text-emerald-600 tabular-nums">
+                    {formatPct(netSharePct)}
+                  </span>
+                  <span className="text-[11px] font-medium text-slate-500">
+                    {t.overview.netLabel}
+                  </span>
+                </div>
               </div>
-              <div className="w-full space-y-2.5">
+              <div className="w-full space-y-1.5">
                 {chartData.map((item) => {
                   const pct = totalGrossILS > 0 ? (item.value / totalGrossILS) * 100 : 0;
                   return (
-                    <div key={item.name} className="flex items-center justify-between text-sm">
+                    <div
+                      key={item.name}
+                      className="flex items-center justify-between rounded-xl px-2.5 py-1.5 text-sm transition hover:bg-slate-50"
+                    >
                       <div className="flex items-center gap-2.5">
                         <span
-                          className="h-3 w-3 rounded-full"
+                          className="h-3 w-3 shrink-0 rounded-full"
                           style={{ backgroundColor: item.color }}
                         />
                         <span className="text-slate-700">{item.name}</span>
