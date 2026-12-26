@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Info, Loader2, RefreshCw, Save, Trash2 } from 'lucide-react';
+import { Info, Loader2, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { calculateEsppFromUnits } from '../engine/taxEngine';
 import type { AppState, EsppLot } from '../engine/types';
 import { lookupTickerQuote } from '../services/stockService';
@@ -9,6 +9,7 @@ interface EsppPageProps {
   state: AppState;
   fxRate: number;
   onAddLot: (lot: EsppLot) => void;
+  onUpdateLot: (lot: EsppLot) => void;
   onDeleteLot: (id: string) => void;
 }
 
@@ -26,9 +27,12 @@ function LabelWithInfo({ label, tooltip }: { label: string; tooltip: string }) {
   );
 }
 
-export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps) {
+export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: EsppPageProps) {
   const isHe = state.language === 'he';
+  const todayISO = new Date().toISOString().slice(0, 10);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [ticker, setTicker] = useState('');
+  const [purchaseDate, setPurchaseDate] = useState(todayISO);
   const [unitsBought, setUnitsBought] = useState(0);
   const [purchasePriceUSD, setPurchasePriceUSD] = useState(0);
   const [purchaseDateFMVUSD, setPurchaseDateFMVUSD] = useState(0);
@@ -53,14 +57,38 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
     setFetchingPrice(false);
   };
 
+  const handleEditLot = (lot: EsppLot) => {
+    setEditingId(lot.id);
+    setTicker(lot.ticker);
+    setPurchaseDate(lot.purchaseDate || todayISO);
+    setUnitsBought(lot.sharesPurchased);
+    setPurchasePriceUSD(lot.purchasePriceUSD);
+    setPurchaseDateFMVUSD(lot.purchaseDateFMVUSD);
+    setSalePriceUSD(lot.currentPriceUSD);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleCancelEdit = () => {
+    setEditingId(null);
+    setTicker('');
+    setPurchaseDate(todayISO);
+    setUnitsBought(0);
+    setPurchasePriceUSD(0);
+    setPurchaseDateFMVUSD(0);
+    setSalePriceUSD(0);
+  };
+
   const labels = isHe
     ? {
         title: 'תוכנית ESPP וסימולטור',
         subtitle: 'מעקב לפי כמות מניות ומחיר רכישה · ההטבה הפירותית מחושבת מול מחיר השוק ברכישה',
-        formTitle: 'פרטי רכישה',
-        save: 'שמור',
+        formTitle: editingId ? 'עריכת מנת ESPP' : 'פרטי רכישה',
+        save: editingId ? 'עדכן' : 'שמור',
+        cancel: 'ביטול',
         ticker: 'טיקר',
         tickerInfo: 'סימול המניה בבורסה (לדוגמה: GOOGL, NTAP, MSFT).',
+        purchaseDate: 'תאריך רכישה',
+        purchaseDateInfo: 'התאריך שבו נרכשו המניות עבורך בתוכנית ה-ESPP. ניתן לערוך בכל עת.',
         units: 'כמות מניות שנרכשו',
         unitsInfo: 'מספר המניות השלמות שנרכשו עבורך בפועל בתאריך הרכישה.',
         paidPrice: 'מחיר רכישה למניה ($)',
@@ -88,16 +116,21 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         savedLots: 'מנות ESPP שמורות',
         noLots: 'אין עדיין מנות ESPP שמורות. הזן פרטים למעלה ולחץ על שמור.',
         date: 'תאריך',
+        actions: 'פעולות',
+        edit: 'ערוך',
         delete: 'מחק',
         basePurchase: 'לפי מחיר רכישה',
       }
     : {
         title: 'ESPP Plans & Calculator',
         subtitle: 'Track actual units bought & price paid · Employee benefit taxed against Purchase Date FMV',
-        formTitle: 'Purchase Details',
-        save: 'Save',
+        formTitle: editingId ? 'Edit ESPP Lot' : 'Purchase Details',
+        save: editingId ? 'Update' : 'Save',
+        cancel: 'Cancel',
         ticker: 'Ticker',
         tickerInfo: 'Stock ticker symbol (e.g., GOOGL, NTAP, MSFT).',
+        purchaseDate: 'Purchase Date',
+        purchaseDateInfo: 'The date the ESPP shares were purchased for you. You can edit it anytime.',
         units: 'Units Bought (whole)',
         unitsInfo: 'Number of whole shares actually purchased for you on the purchase date.',
         paidPrice: 'Purchase Price / Share ($)',
@@ -125,6 +158,8 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
         savedLots: 'Saved ESPP Lots',
         noLots: 'No saved ESPP lots yet. Enter your purchase details above and click Save.',
         date: 'Date',
+        actions: 'Actions',
+        edit: 'Edit',
         delete: 'Delete',
         basePurchase: 'Purchase Date FMV',
       };
@@ -165,13 +200,13 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
   });
 
   const handleSaveLot = () => {
-    const today = new Date().toISOString().slice(0, 10);
+    const cleanDate = purchaseDate || todayISO;
     const wholeUnits = Math.max(0, Math.floor(unitsBought));
     const lot: EsppLot = {
-      id: `espp-${Date.now()}`,
+      id: editingId ?? `espp-${Date.now()}`,
       ticker: ticker.trim().toUpperCase() || 'ESPP',
-      offeringStartDate: today,
-      purchaseDate: today,
+      offeringStartDate: cleanDate,
+      purchaseDate: cleanDate,
       offeringMonths: 0,
       monthlySalarySnapshotILS: state.salary.monthlyGrossSalaryILS,
       contributionPct: 0,
@@ -186,7 +221,12 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
       actualCostILS: sim.actualCostILS,
       refundILS: 0,
     };
-    onAddLot(lot);
+    if (editingId) {
+      onUpdateLot(lot);
+      setEditingId(null);
+    } else {
+      onAddLot(lot);
+    }
   };
 
   return (
@@ -199,16 +239,28 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Inputs Card */}
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-semibold text-slate-900">{labels.formTitle}</h2>
-            <button
-              onClick={handleSaveLot}
-              disabled={unitsBought <= 0 || purchasePriceUSD <= 0}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
-            >
-              <Save className="h-3.5 w-3.5" />
-              {labels.save}
-            </button>
+            <div className="flex items-center gap-2">
+              {editingId && (
+                <button
+                  type="button"
+                  onClick={handleCancelEdit}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  {labels.cancel}
+                </button>
+              )}
+              <button
+                onClick={handleSaveLot}
+                disabled={unitsBought <= 0 || purchasePriceUSD <= 0}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                {labels.save}
+              </button>
+            </div>
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -221,6 +273,16 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
                 onBlur={() => void handleFetchCurrentPrice()}
                 placeholder="NTAP"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm uppercase focus:border-teal-500 focus:outline-none"
+              />
+            </label>
+
+            <label className="block text-sm">
+              <LabelWithInfo label={labels.purchaseDate} tooltip={labels.purchaseDateInfo} />
+              <input
+                type="date"
+                value={purchaseDate}
+                onChange={(e) => setPurchaseDate(e.target.value)}
+                className="mt-1.5 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-teal-500 focus:outline-none"
               />
             </label>
 
@@ -435,7 +497,7 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
                   <th className="px-5 py-3 text-end">{labels.unitsLabel}</th>
                   <th className="px-5 py-3 text-end">{labels.paidPrice}</th>
                   <th className="px-5 py-3 text-end">{labels.totalPaid}</th>
-                  <th className="px-5 py-3 text-end">{labels.delete}</th>
+                  <th className="px-5 py-3 text-end">{labels.actions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -455,12 +517,24 @@ export function EsppPage({ state, fxRate, onAddLot, onDeleteLot }: EsppPageProps
                       {formatILS(lot.actualCostILS, 0)}
                     </td>
                     <td className="px-5 py-3 text-end">
-                      <button
-                        onClick={() => onDeleteLot(lot.id)}
-                        className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="inline-flex items-center gap-1">
+                        <button
+                          onClick={() => handleEditLot(lot)}
+                          title={labels.edit}
+                          aria-label={labels.edit}
+                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-teal-600"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => onDeleteLot(lot.id)}
+                          title={labels.delete}
+                          aria-label={labels.delete}
+                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

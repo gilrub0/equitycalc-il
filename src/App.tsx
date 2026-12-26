@@ -121,6 +121,12 @@ export function App() {
   const handleAddLot = (lot: EsppLot) =>
     setState((prev) => ({ ...prev, esppLots: [lot, ...prev.esppLots] }));
 
+  const handleUpdateLot = (lot: EsppLot) =>
+    setState((prev) => ({
+      ...prev,
+      esppLots: prev.esppLots.map((l) => (l.id === lot.id ? lot : l)),
+    }));
+
   const handleDeleteLot = (id: string) =>
     setState((prev) => ({
       ...prev,
@@ -302,6 +308,7 @@ export function App() {
               state={state}
               fxRate={activeFxRate}
               onAddLot={handleAddLot}
+              onUpdateLot={handleUpdateLot}
               onDeleteLot={handleDeleteLot}
             />
           )}
