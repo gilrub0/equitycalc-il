@@ -3,8 +3,12 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { PortfolioValueChart } from '../components/PortfolioValueChart';
 import {
   calculateEsppFromUnits,
+  calculateIncrementalBituachLeumi,
+  calculateIncrementalIncomeTax,
+  calculateIncrementalMasYesef,
   calculateRsuSaleTax,
   getAnnualBaseIncomeILS,
+  getCurrentMonthlySalaryILS,
 } from '../engine/taxEngine';
 import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState, TaxBreakdownResult } from '../engine/types';
@@ -74,24 +78,36 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
     rsuCalcs.reduce((acc, r) => acc + r.nowTax.grossProceedsILS, 0) +
     esppCalcs.reduce((acc, e) => acc + e.res.grossSaleILS, 0);
 
-  const totalIncomeTaxILS =
-    rsuCalcs.reduce((acc, r) => acc + r.nowTax.incomeTaxOnOrdinaryILS, 0) +
+  // Combine ordinary & capital gain portions across all holdings first so progressive
+  // brackets, Bituach Leumi ceiling, and Mas Yesef match a full sell in the Simulator.
+  const totalOrdinaryILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.ordinaryIncomeILS, 0) +
     esppCalcs.reduce(
-      (acc, e) => acc + (e.lot.benefitTaxPaid ? 0 : e.res.incomeTaxOnDiscountILS),
+      (acc, e) => acc + (e.lot.benefitTaxPaid ? 0 : e.res.discountBenefitILS),
       0
     );
 
-  const totalBlILS =
-    rsuCalcs.reduce((acc, r) => acc + r.nowTax.bituachLeumiILS, 0) +
-    esppCalcs.reduce((acc, e) => acc + (e.lot.benefitTaxPaid ? 0 : e.res.bituachLeumiILS), 0);
+  const totalCapitalGainILS =
+    rsuCalcs.reduce((acc, r) => acc + r.nowTax.capitalGainILS, 0) +
+    esppCalcs.reduce((acc, e) => acc + e.res.capitalGainILS, 0);
 
-  const totalCgtILS =
-    rsuCalcs.reduce((acc, r) => acc + r.nowTax.capitalGainsTaxILS, 0) +
-    esppCalcs.reduce((acc, e) => acc + e.res.capitalGainsTaxILS, 0);
-
-  const totalMasYesefILS =
-    rsuCalcs.reduce((acc, r) => acc + r.nowTax.masYesefILS, 0) +
-    esppCalcs.reduce((acc, e) => acc + e.res.masYesefILS, 0);
+  const totalIncomeTaxILS = calculateIncrementalIncomeTax(
+    state.salary,
+    totalOrdinaryILS,
+    state.taxConfig
+  );
+  const totalBlILS = calculateIncrementalBituachLeumi(
+    getCurrentMonthlySalaryILS(state.salary),
+    totalOrdinaryILS,
+    state.taxConfig
+  );
+  const totalCgtILS = totalCapitalGainILS * state.taxConfig.capitalGainsRate;
+  const totalMasYesefILS = calculateIncrementalMasYesef(
+    state.salary,
+    totalOrdinaryILS,
+    totalCapitalGainILS,
+    state.taxConfig
+  );
 
   const totalTaxILS = totalIncomeTaxILS + totalBlILS + totalCgtILS + totalMasYesefILS;
   const totalNetILS = Math.max(0, totalGrossILS - totalTaxILS);
