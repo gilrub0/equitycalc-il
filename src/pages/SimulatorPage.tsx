@@ -377,7 +377,7 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
                           onChange={(e) => setAllocation(s.key, Number(e.target.value), s.maxShares)}
                           className="min-w-[140px] flex-1"
                         />
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <input
                             type="number"
                             min={0}
@@ -392,16 +392,18 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
                           <button
                             type="button"
                             onClick={() => setAllocation(s.key, s.maxShares, s.maxShares)}
-                            className="rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
+                            className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200"
                           >
                             {t.simulator.maxBtn}
                           </button>
                         </div>
-                        {checked && (
-                          <span className="ms-auto text-xs font-semibold text-slate-700 tabular-nums">
-                            {formatMoney(estGrossILS, state.currency, fxRate)}
-                          </span>
-                        )}
+                        <span
+                          className={`w-24 shrink-0 text-end text-xs font-semibold tabular-nums ${
+                            checked ? 'text-slate-700' : 'text-slate-400'
+                          }`}
+                        >
+                          {formatMoney(estGrossILS, state.currency, fxRate)}
+                        </span>
                       </div>
                     )}
                   </div>
