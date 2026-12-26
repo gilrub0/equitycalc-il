@@ -37,6 +37,27 @@ export const DEFAULT_SALARY_PROFILE: SalaryProfile = {
 export const FALLBACK_USD_ILS_RATE = 3.65;
 export const DEFAULT_WITHDRAWAL_FEE_USD = 25;
 
+export function createEmptyState(): AppState {
+  return {
+    version: 1,
+    language: 'en',
+    currency: 'ILS',
+    defaultWithdrawalFeeUSD: DEFAULT_WITHDRAWAL_FEE_USD,
+    salary: { ...DEFAULT_SALARY_PROFILE },
+    taxConfig: structuredClone(DEFAULT_TAX_CONFIG_2026),
+    fx: {
+      liveRate: null,
+      lastFetchedISO: null,
+      fetchStatus: 'idle',
+      overrideEnabled: false,
+      overrideRate: FALLBACK_USD_ILS_RATE,
+    },
+    rsuGrants: [],
+    esppLots: [],
+    lastSavedISO: null,
+  };
+}
+
 export function createSampleState(): AppState {
   const today = new Date();
   const monthsAgo = (m: number) => {

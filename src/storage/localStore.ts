@@ -1,16 +1,25 @@
-import { createSampleState, DEFAULT_TAX_CONFIG_2026, FALLBACK_USD_ILS_RATE } from '../engine/taxConstants';
+import { createEmptyState, DEFAULT_TAX_CONFIG_2026, FALLBACK_USD_ILS_RATE } from '../engine/taxConstants';
 import type { AppState } from '../engine/types';
 
-export const STORAGE_KEY = 'equitycalc_il_v1';
+export const STORAGE_KEY = 'equitycalc_il_v2';
+const LEGACY_STORAGE_KEY = 'equitycalc_il_v1';
+const SAMPLE_IDS = new Set(['rsu-sample-1', 'rsu-sample-2', 'espp-sample-1']);
 
 export function loadAppState(): AppState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSampleState();
+    let raw = localStorage.getItem(STORAGE_KEY);
+    let isLegacy = false;
+    if (!raw) {
+      raw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      isLegacy = Boolean(raw);
+    }
+    if (!raw) return createEmptyState();
     const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (!parsed || typeof parsed !== 'object') return createSampleState();
+    if (!parsed || typeof parsed !== 'object') return createEmptyState();
 
-    const fallback = createSampleState();
+    const fallback = createEmptyState();
+    const rawRsu = Array.isArray(parsed.rsuGrants) ? parsed.rsuGrants : [];
+    const rawEspp = Array.isArray(parsed.esppLots) ? parsed.esppLots : [];
     return {
       version: 1,
       language: parsed.language === 'he' ? 'he' : 'en',
@@ -46,12 +55,12 @@ export function loadAppState(): AppState {
             ? parsed.fx.overrideRate
             : FALLBACK_USD_ILS_RATE,
       },
-      rsuGrants: Array.isArray(parsed.rsuGrants) ? parsed.rsuGrants : fallback.rsuGrants,
-      esppLots: Array.isArray(parsed.esppLots) ? parsed.esppLots : fallback.esppLots,
+      rsuGrants: isLegacy ? rawRsu.filter((g) => !SAMPLE_IDS.has(g.id)) : rawRsu,
+      esppLots: isLegacy ? rawEspp.filter((l) => !SAMPLE_IDS.has(l.id)) : rawEspp,
       lastSavedISO: typeof parsed.lastSavedISO === 'string' ? parsed.lastSavedISO : null,
     };
   } catch {
-    return createSampleState();
+    return createEmptyState();
   }
 }
 

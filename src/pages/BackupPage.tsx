@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Database, Download, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react';
-import { createSampleState } from '../engine/taxConstants';
+import { createEmptyState, createSampleState } from '../engine/taxConstants';
 import type { AppState } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
 import {
@@ -44,8 +44,7 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
 
   const handleClear = () => {
     if (!window.confirm(t.backup.confirmClear)) return;
-    const empty = createSampleState();
-    onReplaceState({ ...empty, rsuGrants: [], esppLots: [] });
+    onReplaceState(createEmptyState());
   };
 
   return (
