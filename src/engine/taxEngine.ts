@@ -5,6 +5,7 @@ import type {
   TaxBreakdownResult,
   TaxConfig,
 } from './types';
+import { addMonthsISO } from './vesting';
 
 /**
  * Returns the active USD -> ILS exchange rate.
@@ -39,10 +40,7 @@ export function diffMonths(startDateISO: string, endDateISO: string): number {
  * Returns the YYYY-MM-DD date when a grant completes its Section 102 holding period.
  */
 export function getUnlockDateISO(depositDateISO: string, holdingMonths = 24): string {
-  const d = new Date(`${depositDateISO}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return depositDateISO;
-  d.setMonth(d.getMonth() + holdingMonths);
-  return d.toISOString().slice(0, 10);
+  return addMonthsISO(depositDateISO, holdingMonths);
 }
 
 /**

@@ -31,32 +31,32 @@ export const VESTING_PROFILES: VestingProfile[] = [
     totalMonths: 48,
     cliffMonths: 0,
     frequencyMonths: 3,
-    labelEn: '4 years · quarterly (no cliff)',
-    labelHe: '4 שנים · רבעוני (ללא צוק)',
+    labelEn: '4 years · every 3 months from grant (no cliff)',
+    labelHe: '4 שנים · כל 3 חודשים מתאריך ההענקה (ללא צוק)',
   },
   {
     id: '4yr_monthly',
     totalMonths: 48,
     cliffMonths: 0,
     frequencyMonths: 1,
-    labelEn: '4 years · monthly (no cliff)',
-    labelHe: '4 שנים · חודשי (ללא צוק)',
+    labelEn: '4 years · every month from grant (no cliff)',
+    labelHe: '4 שנים · כל חודש מתאריך ההענקה (ללא צוק)',
   },
   {
     id: '4yr_annual',
     totalMonths: 48,
     cliffMonths: 0,
     frequencyMonths: 12,
-    labelEn: '4 years · annual (25% / yr)',
-    labelHe: '4 שנים · שנתי (25% בשנה)',
+    labelEn: '4 years · every 12 months from grant (25% / yr)',
+    labelHe: '4 שנים · כל 12 חודשים מתאריך ההענקה (25% בשנה)',
   },
   {
     id: '3yr_annual',
     totalMonths: 36,
     cliffMonths: 0,
     frequencyMonths: 12,
-    labelEn: '3 years · annual (33.3% / yr)',
-    labelHe: '3 שנים · שנתי (33.3% בשנה)',
+    labelEn: '3 years · every 12 months from grant (33.3% / yr)',
+    labelHe: '3 שנים · כל 12 חודשים מתאריך ההענקה (33.3% בשנה)',
   },
 ];
 
@@ -69,11 +69,29 @@ export interface VestingSummary {
   isFullyVested: boolean;
 }
 
-function addMonthsISO(dateISO: string, months: number): string {
-  const d = new Date(`${dateISO}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return dateISO;
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
+/**
+ * Adds exact calendar months to a YYYY-MM-DD date string without timezone conversion.
+ * Clamps month-end days (e.g. Jan 31 + 1 month = Feb 28/29) while staying anchored
+ * to the original grant day of month on subsequent periods.
+ */
+export function addMonthsISO(dateISO: string, months: number): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateISO);
+  if (!match) return dateISO;
+
+  const year = Number(match[1]);
+  const monthIdx = Number(match[2]) - 1; // 0-based
+  const day = Number(match[3]);
+
+  const totalMonths = year * 12 + monthIdx + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonthIdx = ((totalMonths % 12) + 12) % 12;
+  const daysInTargetMonth = new Date(Date.UTC(targetYear, targetMonthIdx + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, daysInTargetMonth);
+
+  return `${String(targetYear).padStart(4, '0')}-${String(targetMonthIdx + 1).padStart(
+    2,
+    '0'
+  )}-${String(clampedDay).padStart(2, '0')}`;
 }
 
 /**
