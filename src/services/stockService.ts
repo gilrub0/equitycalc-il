@@ -72,8 +72,9 @@ export interface Avg30Result {
 
 async function fetchYahooChart(pathWithQuery: string, timeoutMs = 6000): Promise<unknown | null> {
   const target = `https://query1.finance.yahoo.com/v8/finance/chart/${pathWithQuery}`;
+  // Never call query1.finance.yahoo.com directly from a browser (it lacks CORS headers).
+  // Use CORS-enabled proxy endpoints instead and fall back gracefully on failure.
   const candidates = [
-    target,
     `https://corsproxy.io/?url=${encodeURIComponent(target)}`,
     `https://api.allorigins.win/raw?url=${encodeURIComponent(target)}`,
   ];
