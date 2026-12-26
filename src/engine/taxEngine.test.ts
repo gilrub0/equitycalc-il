@@ -3,7 +3,6 @@ import { DEFAULT_TAX_CONFIG_2026 } from './taxConstants';
 import {
   calculateAnnualIncomeTaxGross,
   calculateEsppFromUnits,
-  calculateEsppTax,
   calculateIncrementalBituachLeumi,
   calculateIncrementalMasYesef,
   calculateRsuSaleTax,
@@ -179,44 +178,11 @@ describe('Section 102 RSU Calculations', () => {
   });
 });
 
-describe('Israeli ESPP Calculations (Whole Shares Only)', () => {
-  it('floors shares to whole integers, tracks refund, and applies lookback', () => {
-    const result = calculateEsppTax({
-      monthlySalaryILS: 35_000,
-      contributionPct: 10,
-      offeringMonths: 6, // 21,000 ILS total contribution
-      discountRate: 0.15,
-      hasLookback: true,
-      offeringStartFMVUSD: 100,
-      purchaseDateFMVUSD: 120,
-      salePriceUSD: 140,
-      fxAtPurchase: 4,
-      fxAtSale: 4,
-      salary: baseSalary(35_000),
-      config: DEFAULT_TAX_CONFIG_2026,
-    });
-
-    // Purchase price = 100 * 0.85 = 85 USD
-    // Contribution USD = 21,000 / 4 = 5,250 USD -> floor(5250 / 85) = 61 whole shares
-    expect(result.purchasePriceUSD).toBeCloseTo(85, 2);
-    expect(result.sharesPurchased).toBe(61);
-    expect(result.actualCostILS).toBeCloseTo(61 * 85 * 4, 2);
-    expect(result.refundILS).toBeCloseTo(21_000 - 61 * 85 * 4, 2);
-    // Discount benefit = 61 * (120 - 85) * 4
-    expect(result.discountBenefitILS).toBeCloseTo(61 * 35 * 4, 2);
-    // Post-purchase gain = 61 * (140 - 120) * 4
-    expect(result.capitalGainILS).toBeCloseTo(61 * 20 * 4, 2);
-    expect(result.capitalGainsTaxILS).toBeCloseTo(result.capitalGainILS * 0.25, 2);
-  });
-
+describe('calculateEsppFromUnits (Direct Units & Capital Loss)', () => {
   it('records capital loss and 0 CGT when stock drops below purchase FMV', () => {
-    const result = calculateEsppTax({
-      monthlySalaryILS: 30_000,
-      contributionPct: 10,
-      offeringMonths: 6,
-      discountRate: 0.15,
-      hasLookback: false,
-      offeringStartFMVUSD: 100,
+    const result = calculateEsppFromUnits({
+      unitsBought: 10,
+      purchasePriceUSD: 85,
       purchaseDateFMVUSD: 120,
       salePriceUSD: 100,
       fxAtPurchase: 4,

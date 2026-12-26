@@ -14,11 +14,7 @@ import {
   VESTING_PROFILES,
 } from '../engine/vesting';
 import { getTranslations } from '../i18n/translations';
-import {
-  fetch30DayAvgBeforeGrant,
-  getKnownCompanyName,
-  lookupTickerQuote,
-} from '../services/stockService';
+import { fetch30DayAvgBeforeGrant, lookupTickerQuote } from '../services/stockService';
 import { formatDate, formatMoney, formatPct, formatUSD } from '../utils/format';
 
 interface RsuPageProps {
@@ -127,7 +123,7 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
       ...form,
       id: editingId ?? `rsu-${Date.now()}`,
       ticker: form.ticker.trim().toUpperCase() || 'RSU',
-      companyName: form.companyName.trim() || getKnownCompanyName(form.ticker) || form.ticker.trim().toUpperCase(),
+      companyName: form.companyName.trim() || form.ticker.trim().toUpperCase(),
       vestingStartDate: cleanVestStart,
       trusteeDepositDate: form.grantDate, // Section 102 clock always uses grantDate
       vestingSchedule: schedule,
@@ -468,11 +464,9 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                     value={form.ticker}
                     onChange={(e) => {
                       const val = e.target.value.toUpperCase();
-                      const known = getKnownCompanyName(val);
                       setForm((prev) => ({
                         ...prev,
                         ticker: val,
-                        companyName: known ?? prev.companyName,
                       }));
                     }}
                     onBlur={() => {
