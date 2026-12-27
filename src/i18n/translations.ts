@@ -10,7 +10,7 @@ export const translations = {
       espp: 'ESPP Plans',
       simulator: 'Withdrawal Simulator',
       settings: 'Tax & Salary',
-      backup: 'Local Backup',
+      backup: 'Backup & Recovery',
     },
     header: {
       liveRate: 'Live rate',
@@ -179,7 +179,7 @@ export const translations = {
       espp: 'תוכנית ESPP',
       simulator: 'סימולטור משיכה',
       settings: 'שכר ומס 2026',
-      backup: 'גיבוי מקומי',
+      backup: 'גיבוי ושחזור',
     },
     header: {
       liveRate: 'שער חי',

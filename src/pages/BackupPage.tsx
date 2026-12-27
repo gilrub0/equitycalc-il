@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Download, FileSpreadsheet, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { createEmptyState, createSampleState } from '../engine/taxConstants';
 import type { AppState } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
@@ -14,6 +15,7 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
   const t = getTranslations(state.language);
   const fileRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -36,8 +38,7 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
   };
 
   const handleClear = () => {
-    if (!window.confirm(t.backup.confirmClear)) return;
-    onReplaceState(createEmptyState());
+    setShowClearConfirm(true);
   };
 
   return (
@@ -156,6 +157,19 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
           {t.backup.clearAll}
         </button>
       </div>
+
+      <ConfirmDialog
+        open={showClearConfirm}
+        title={state.language === 'he' ? 'למחוק את כל הנתונים?' : 'Clear All Data?'}
+        message={t.backup.confirmClear}
+        confirmLabel={t.backup.clearAll}
+        cancelLabel={t.rsu.cancel}
+        onCancel={() => setShowClearConfirm(false)}
+        onConfirm={() => {
+          onReplaceState(createEmptyState());
+          setShowClearConfirm(false);
+        }}
+      />
     </div>
   );
 }
