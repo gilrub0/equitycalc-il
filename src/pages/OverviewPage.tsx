@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   ArrowUpRight,
   CheckCircle2,
   Clock,
   ShieldCheck,
   Wallet,
+  X,
 } from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { PortfolioValueChart } from '../components/PortfolioValueChart';
@@ -45,6 +49,33 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
     companyName: string;
     currentPriceUSD: number;
   } | null>(null);
+  type SortKey = 'type' | 'ticker' | 'date' | 'shares' | 'value' | 'net' | 'status';
+  type StatusFilter = 'all' | 'eligible' | 'locked' | 'espp' | 'other';
+  const [sortKey, setSortKey] = useState<SortKey>('date');
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [filterType, setFilterType] = useState<'all' | 'RSU' | 'ESPP'>('all');
+  const [filterTicker, setFilterTicker] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>('all');
+
+  const toggleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
+    } else {
+      setSortKey(key);
+      setSortDir(key === 'type' || key === 'ticker' || key === 'status' ? 'asc' : 'desc');
+    }
+  };
+
+  const renderSortIcon = (key: SortKey) => {
+    if (sortKey !== key) {
+      return <ArrowUpDown className="h-3 w-3 shrink-0 opacity-45" />;
+    }
+    return sortDir === 'asc' ? (
+      <ArrowUp className="h-3 w-3 shrink-0 text-emerald-500" />
+    ) : (
+      <ArrowDown className="h-3 w-3 shrink-0 text-emerald-500" />
+    );
+  };
 
   const rsuCalcs = state.rsuGrants.map((rawGrant) => {
     const v = calculateVesting(
@@ -231,6 +262,92 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
       </span>
     );
   };
+
+  const allHoldingRows = [
+    ...rsuCalcs.map(({ grant, nowTax }) => {
+      const statusCategory: StatusFilter =
+        grant.track !== '102_capital_gains'
+          ? 'other'
+          : nowTax.is102Qualified
+          ? 'eligible'
+          : 'locked';
+      const statusOrder =
+        statusCategory === 'eligible' ? 0 : statusCategory === 'locked' ? 1 : 3;
+      return {
+        id: grant.id,
+        type: 'RSU' as const,
+        ticker: grant.ticker.toUpperCase(),
+        dateISO: grant.grantDate,
+        shares: grant.vestedShares,
+        valueILS: nowTax.grossProceedsILS,
+        netILS: nowTax.netTakeHomeILS,
+        statusCategory,
+        statusOrder,
+        onClickTab: 'rsu' as const,
+        nowTax,
+        track: grant.track,
+      };
+    }),
+    ...esppCalcs.map(({ lot, res }) => ({
+      id: lot.id,
+      type: 'ESPP' as const,
+      ticker: lot.ticker.toUpperCase(),
+      dateISO: lot.purchaseDate,
+      shares: lot.sharesPurchased,
+      valueILS: res.grossSaleILS,
+      netILS: res.netProceedsILS,
+      statusCategory: 'espp' as StatusFilter,
+      statusOrder: 2,
+      onClickTab: 'espp' as const,
+      nowTax: null as TaxBreakdownResult | null,
+      track: '',
+    })),
+  ];
+
+  const filteredRows = allHoldingRows.filter((row) => {
+    if (filterType !== 'all' && row.type !== filterType) return false;
+    if (filterTicker !== 'all' && row.ticker !== filterTicker) return false;
+    if (filterStatus !== 'all' && row.statusCategory !== filterStatus) return false;
+    return true;
+  });
+
+  const sortedRows = [...filteredRows].sort((a, b) => {
+    let cmp = 0;
+    switch (sortKey) {
+      case 'type':
+        cmp = a.type.localeCompare(b.type);
+        break;
+      case 'ticker':
+        cmp = a.ticker.localeCompare(b.ticker);
+        break;
+      case 'date':
+        cmp = a.dateISO.localeCompare(b.dateISO);
+        break;
+      case 'shares':
+        cmp = a.shares - b.shares;
+        break;
+      case 'value':
+        cmp = a.valueILS - b.valueILS;
+        break;
+      case 'net':
+        cmp = a.netILS - b.netILS;
+        break;
+      case 'status':
+        cmp = a.statusOrder - b.statusOrder;
+        break;
+    }
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
+
+  const uniqueTableTickers = Array.from(new Set(allHoldingRows.map((r) => r.ticker))).sort();
+  const hasActiveFilters =
+    filterType !== 'all' || filterTicker !== 'all' || filterStatus !== 'all';
+  const clearFilters = () => {
+    setFilterType('all');
+    setFilterTicker('all');
+    setFilterStatus('all');
+  };
+  const isHe = state.language === 'he';
 
   return (
     <div className="space-y-6">
@@ -509,81 +626,207 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
 
       {/* Holdings table */}
       <div className="rounded-2xl border border-slate-200/80 bg-white shadow-xs">
-        <div className="border-b border-slate-100 px-5 py-4">
-          <h2 className="text-base font-semibold text-slate-900">{t.overview.upcomingTitle}</h2>
+        <div className="flex flex-col gap-3 border-b border-slate-100 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-base font-semibold text-slate-900">{t.overview.upcomingTitle}</h2>
+            <span className="rounded-sm bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-500 tabular-nums">
+              {sortedRows.length}/{allHoldingRows.length}
+            </span>
+          </div>
+
+          {allHoldingRows.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Type Filter */}
+              <div className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5 text-xs font-semibold">
+                {(['all', 'RSU', 'ESPP'] as const).map((typeOpt) => (
+                  <button
+                    key={typeOpt}
+                    type="button"
+                    onClick={() => setFilterType(typeOpt)}
+                    className={`rounded-sm px-2.5 py-1 transition ${
+                      filterType === typeOpt
+                        ? 'bg-white text-emerald-600 shadow-xs dark:text-emerald-400'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    {typeOpt === 'all' ? (isHe ? 'הכל' : 'All') : typeOpt}
+                  </button>
+                ))}
+              </div>
+
+              {/* Ticker Filter */}
+              <select
+                value={filterTicker}
+                onChange={(e) => setFilterTicker(e.target.value)}
+                aria-label={t.overview.ticker}
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="all">{isHe ? 'כל הטיקרים' : 'All tickers'}</option>
+                {uniqueTableTickers.map((sym) => (
+                  <option key={sym} value={sym}>
+                    {sym}
+                  </option>
+                ))}
+              </select>
+
+              {/* Status Filter */}
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value as StatusFilter)}
+                aria-label={t.overview.status}
+                className="rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="all">{isHe ? 'כל הסטטוסים' : 'All statuses'}</option>
+                <option value="eligible">{t.overview.eligible}</option>
+                <option value="locked">{t.overview.lockedPrefix}</option>
+                <option value="espp">{t.overview.esppLot}</option>
+                <option value="other">{isHe ? 'אחר' : 'Other'}</option>
+              </select>
+
+              {hasActiveFilters && (
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50"
+                >
+                  <X className="h-3 w-3" />
+                  {isHe ? 'נקה' : 'Clear'}
+                </button>
+              )}
+            </div>
+          )}
         </div>
+
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-start text-sm">
+          <table className="w-full min-w-[680px] text-start text-sm">
             <thead>
               <tr className="border-b border-slate-100 text-xs font-medium text-slate-500">
-                <th className="px-5 py-3 text-start">{t.overview.type}</th>
-                <th className="px-5 py-3 text-start">{t.overview.ticker}</th>
-                <th className="px-5 py-3 text-start">{t.overview.date}</th>
-                <th className="px-5 py-3 text-end">{t.overview.shares}</th>
-                <th className="px-5 py-3 text-end">{t.overview.value}</th>
-                <th className="px-5 py-3 text-end">{t.overview.net}</th>
-                <th className="px-5 py-3 text-start">{t.overview.status}</th>
+                <th className="px-5 py-3 text-start">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('type')}
+                    className="inline-flex items-center gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.type}
+                    {renderSortIcon('type')}
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-start">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('ticker')}
+                    className="inline-flex items-center gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.ticker}
+                    {renderSortIcon('ticker')}
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-start">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('date')}
+                    className="inline-flex items-center gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.date}
+                    {renderSortIcon('date')}
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-end">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('shares')}
+                    className="inline-flex items-center justify-end gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.shares}
+                    {renderSortIcon('shares')}
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-end">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('value')}
+                    className="inline-flex items-center justify-end gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.value}
+                    {renderSortIcon('value')}
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-end">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('net')}
+                    className="inline-flex items-center justify-end gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.net}
+                    {renderSortIcon('net')}
+                  </button>
+                </th>
+                <th className="px-5 py-3 text-start">
+                  <button
+                    type="button"
+                    onClick={() => toggleSort('status')}
+                    className="inline-flex items-center gap-1 transition hover:text-slate-900"
+                  >
+                    {t.overview.status}
+                    {renderSortIcon('status')}
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {rsuCalcs.map(({ grant, nowTax }) => (
-                <tr
-                  key={grant.id}
-                  onClick={() => onNavigate('rsu')}
-                  className="cursor-pointer transition hover:bg-slate-50"
-                >
-                  <td className="px-5 py-3">
-                    <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">
-                      RSU
-                    </span>
-                  </td>
-                  <td className="px-5 py-3 font-semibold text-slate-900">{grant.ticker}</td>
-                  <td className="px-5 py-3 text-slate-600">
-                    {formatDate(grant.grantDate, state.language)}
-                  </td>
-                  <td className="px-5 py-3 text-end tabular-nums text-slate-700">
-                    {grant.vestedShares}
-                  </td>
-                  <td className="px-5 py-3 text-end tabular-nums text-slate-900">
-                    {formatMoney(nowTax.grossProceedsILS, state.currency, fxRate)}
-                  </td>
-                  <td className="px-5 py-3 text-end font-semibold tabular-nums text-emerald-600">
-                    {formatMoney(nowTax.netTakeHomeILS, state.currency, fxRate)}
-                  </td>
-                  <td className="px-5 py-3">{renderStatusPill(nowTax, grant.track)}</td>
-                </tr>
-              ))}
-              {esppCalcs.map(({ lot, res }) => (
-                <tr
-                  key={lot.id}
-                  onClick={() => onNavigate('espp')}
-                  className="cursor-pointer transition hover:bg-slate-50"
-                >
-                  <td className="px-5 py-3">
-                    <span className="rounded-md bg-teal-50 px-2 py-0.5 text-xs font-semibold text-teal-700">
-                      ESPP
-                    </span>
-                  </td>
-                  <td className="px-5 py-3 font-semibold text-slate-900">{lot.ticker}</td>
-                  <td className="px-5 py-3 text-slate-600">
-                    {formatDate(lot.purchaseDate, state.language)}
-                  </td>
-                  <td className="px-5 py-3 text-end tabular-nums text-slate-700">
-                    {lot.sharesPurchased}
-                  </td>
-                  <td className="px-5 py-3 text-end tabular-nums text-slate-900">
-                    {formatMoney(res.grossSaleILS, state.currency, fxRate)}
-                  </td>
-                  <td className="px-5 py-3 text-end font-semibold tabular-nums text-emerald-600">
-                    {formatMoney(res.netProceedsILS, state.currency, fxRate)}
-                  </td>
-                  <td className="px-5 py-3">
-                    <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-700">
-                      {t.overview.esppLot}
-                    </span>
+              {sortedRows.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-5 py-8 text-center text-sm text-slate-400">
+                    {allHoldingRows.length === 0
+                      ? t.rsu.empty
+                      : isHe
+                      ? 'לא נמצאו שורות שתואמות לסינון הנוכחי.'
+                      : 'No holdings match the active filters.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                sortedRows.map((row) => (
+                  <tr
+                    key={`${row.type}-${row.id}`}
+                    onClick={() => onNavigate(row.onClickTab)}
+                    className="cursor-pointer transition hover:bg-slate-50"
+                  >
+                    <td className="px-5 py-3">
+                      <span
+                        className={`rounded-md px-2 py-0.5 text-xs font-semibold ${
+                          row.type === 'RSU'
+                            ? 'bg-indigo-50 text-indigo-700'
+                            : 'bg-teal-50 text-teal-700'
+                        }`}
+                      >
+                        {row.type}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 font-semibold text-slate-900">{row.ticker}</td>
+                    <td className="px-5 py-3 text-slate-600">
+                      {formatDate(row.dateISO, state.language)}
+                    </td>
+                    <td className="px-5 py-3 text-end tabular-nums text-slate-700">
+                      {row.shares}
+                    </td>
+                    <td className="px-5 py-3 text-end tabular-nums text-slate-900">
+                      {formatMoney(row.valueILS, state.currency, fxRate)}
+                    </td>
+                    <td className="px-5 py-3 text-end font-semibold tabular-nums text-emerald-600">
+                      {formatMoney(row.netILS, state.currency, fxRate)}
+                    </td>
+                    <td className="px-5 py-3">
+                      {row.type === 'RSU' && row.nowTax ? (
+                        renderStatusPill(row.nowTax, row.track)
+                      ) : (
+                        <span className="inline-flex items-center rounded-full bg-teal-50 px-2.5 py-0.5 text-xs font-medium text-teal-700">
+                          {t.overview.esppLot}
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
