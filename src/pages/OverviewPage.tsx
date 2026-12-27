@@ -4,7 +4,6 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
-  LineChart,
   ShieldCheck,
   Wallet,
 } from 'lucide-react';
@@ -314,9 +313,22 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </h2>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {tickerCards.map((item) => (
-              <div
+              <button
                 key={item.ticker}
-                className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs"
+                type="button"
+                onClick={() =>
+                  setChartTicker({
+                    ticker: item.ticker,
+                    companyName: item.companyName,
+                    currentPriceUSD: item.currentPriceUSD,
+                  })
+                }
+                aria-label={
+                  state.language === 'he'
+                    ? `הצג גרף עבור ${item.ticker}`
+                    : `View ${item.ticker} chart`
+                }
+                className="flex w-full cursor-pointer items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-white px-4 py-3.5 text-start shadow-xs transition hover:border-emerald-400 hover:bg-slate-50 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -341,32 +353,15 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
                   </p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2.5">
-                  <div className="text-end">
-                    <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
-                      {formatUSD(item.currentPriceUSD, 2)}
-                    </p>
-                    <p className="text-[11px] text-slate-500 tabular-nums">
-                      {formatILS(item.currentPriceUSD * fxRate, 2)}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setChartTicker({
-                        ticker: item.ticker,
-                        companyName: item.companyName,
-                        currentPriceUSD: item.currentPriceUSD,
-                      })
-                    }
-                    title={state.language === 'he' ? `הצג גרף עבור ${item.ticker}` : `View ${item.ticker} chart`}
-                    aria-label={state.language === 'he' ? `הצג גרף עבור ${item.ticker}` : `View ${item.ticker} chart`}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:text-emerald-400"
-                  >
-                    <LineChart className="h-4 w-4" />
-                  </button>
+                <div className="shrink-0 text-end">
+                  <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                    {formatUSD(item.currentPriceUSD, 2)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">
+                    {formatILS(item.currentPriceUSD * fxRate, 2)}
+                  </p>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>

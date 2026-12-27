@@ -154,7 +154,7 @@ export function TickerChartModal({
       onClick={onClose}
     >
       <div
-        className="mx-auto w-full max-w-[min(100%,42rem)] rounded-md border border-slate-200 bg-white p-4 shadow-xl sm:p-5 dark:border-slate-700 dark:bg-[#0e141b]"
+        className="mx-auto w-full max-w-6xl rounded-md border border-slate-200 bg-white p-4 shadow-xl sm:p-6 dark:border-slate-700 dark:bg-[#0e141b]"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -208,8 +208,8 @@ export function TickerChartModal({
           </button>
         </div>
 
-        {/* Range Switcher (1D min -> 5Y max) */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+        {/* Range Switcher */}
+        <div className="mt-4 flex flex-wrap items-center justify-start gap-2">
           <div
             dir="ltr"
             className="inline-flex rounded-md border border-slate-200 bg-slate-100 p-0.5"
@@ -219,7 +219,7 @@ export function TickerChartModal({
                 key={r}
                 type="button"
                 onClick={() => setRange(r)}
-                className={`rounded-sm px-2.5 py-1 text-xs font-semibold transition ${
+                className={`rounded-sm px-3 py-1 text-xs font-semibold transition ${
                   range === r
                     ? 'bg-white text-emerald-600 shadow-xs dark:text-emerald-400'
                     : 'text-slate-500 hover:text-slate-900'
@@ -229,13 +229,10 @@ export function TickerChartModal({
               </button>
             ))}
           </div>
-          <span className="text-[11px] text-slate-500">
-            {isHe ? 'טווח: יום אחד עד 5 שנים' : 'Range: 1 day – 5 years'}
-          </span>
         </div>
 
         {/* Chart Body */}
-        <div dir="ltr" className="mt-4 h-64 w-full sm:h-72">
+        <div dir="ltr" className="mt-4 h-72 w-full sm:h-96">
           {loading ? (
             <div className="flex h-full items-center justify-center gap-2 text-sm text-slate-500">
               <Loader2 className="h-4 w-4 animate-spin text-emerald-500" />
