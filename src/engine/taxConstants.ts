@@ -76,7 +76,9 @@ export function createSampleState(): AppState {
     version: 1,
     language: 'en',
     currency: 'ILS',
+    theme: 'system',
     defaultWithdrawalFeeUSD: DEFAULT_WITHDRAWAL_FEE_USD,
+    stockProxyUrl: DEFAULT_STOCK_PROXY_URL,
     salary: { ...DEFAULT_SALARY_PROFILE },
     taxConfig: structuredClone(DEFAULT_TAX_CONFIG_2026),
     fx: {
@@ -87,6 +89,21 @@ export function createSampleState(): AppState {
       overrideRate: FALLBACK_USD_ILS_RATE,
     },
     rsuGrants: [
+      {
+        id: 'rsu-sample-0',
+        ticker: 'MSFT',
+        companyName: 'Microsoft Corp.',
+        grantDate: monthsAgo(40),
+        trusteeDepositDate: monthsAgo(40),
+        companyType: 'public',
+        track: '102_capital_gains',
+        totalShares: 240,
+        vestedShares: 195,
+        grant30DayAvgUSD: 332.0,
+        currentPriceUSD: 430.5,
+        nextVestDate: monthsAhead(2),
+        notes: 'Earlier company grant (102 eligible)',
+      },
       {
         id: 'rsu-sample-1',
         ticker: 'GOOGL',

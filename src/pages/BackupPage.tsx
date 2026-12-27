@@ -123,7 +123,16 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
         </button>
 
         <button
-          onClick={() => onReplaceState(createSampleState())}
+          onClick={() => {
+            const sample = createSampleState();
+            onReplaceState({
+              ...sample,
+              language: state.language,
+              currency: state.currency,
+              theme: state.theme ?? sample.theme,
+              stockProxyUrl: state.stockProxyUrl || sample.stockProxyUrl,
+            });
+          }}
           className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md dark:hover:border-amber-400/60"
         >
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition group-hover:bg-amber-500 group-hover:text-white dark:bg-amber-500/20 dark:text-amber-300 dark:group-hover:bg-amber-500 dark:group-hover:text-white">
