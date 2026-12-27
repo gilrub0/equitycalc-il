@@ -225,3 +225,99 @@ export async function fetchDailyHistory(
   return out;
 }
 
+export type TickerChartRange = '1D' | '5D' | '1M' | '3M' | '6M' | '1Y' | '5Y';
+
+export interface TickerPricePoint {
+  timestamp: number; // Unix seconds
+  priceUSD: number;
+}
+
+export interface TickerRangeSeriesResult {
+  ticker: string;
+  range: TickerChartRange;
+  points: TickerPricePoint[];
+  previousCloseUSD: number | null;
+  source: 'live' | 'none';
+}
+
+const rangeConfig: Record<TickerChartRange, { range: string; interval: string }> = {
+  '1D': { range: '1d', interval: '5m' },
+  '5D': { range: '5d', interval: '30m' },
+  '1M': { range: '1mo', interval: '1d' },
+  '3M': { range: '3mo', interval: '1d' },
+  '6M': { range: '6mo', interval: '1d' },
+  '1Y': { range: '1y', interval: '1d' },
+  '5Y': { range: '5y', interval: '1wk' },
+};
+
+const rangeCache = new Map<string, TickerRangeSeriesResult>();
+
+/**
+ * Fetches price series for a ticker over a preset range (1D minimum up to 5Y maximum).
+ * Cached in memory per session so switching between ranges is instant.
+ */
+export async function fetchTickerRangeSeries(
+  ticker: string,
+  rangeKey: TickerChartRange,
+  proxyUrl?: string
+): Promise<TickerRangeSeriesResult> {
+  const sym = ticker.trim().toUpperCase();
+  if (!sym) {
+    return { ticker: '', range: rangeKey, points: [], previousCloseUSD: null, source: 'none' };
+  }
+
+  const cacheKey = `${sym}|${rangeKey}|${proxyUrl ?? ''}`;
+  const cached = rangeCache.get(cacheKey);
+  if (cached) return cached;
+
+  const { range, interval } = rangeConfig[rangeKey];
+  const data = (await fetchYahooChart(
+    `${encodeURIComponent(sym)}?range=${range}&interval=${interval}`,
+    proxyUrl,
+    10000
+  )) as {
+    chart?: {
+      result?: Array<{
+        meta?: {
+          chartPreviousClose?: number;
+          previousClose?: number;
+        };
+        timestamp?: number[];
+        indicators?: {
+          quote?: Array<{ close?: Array<number | null> }>;
+        };
+      }>;
+    };
+  } | null;
+
+  const result = data?.chart?.result?.[0];
+  const timestamps = result?.timestamp ?? [];
+  const closes = result?.indicators?.quote?.[0]?.close ?? [];
+  const prevCloseRaw = result?.meta?.chartPreviousClose ?? result?.meta?.previousClose;
+  const previousCloseUSD =
+    typeof prevCloseRaw === 'number' && Number.isFinite(prevCloseRaw) && prevCloseRaw > 0
+      ? Number(prevCloseRaw.toFixed(4))
+      : null;
+
+  const points: TickerPricePoint[] = [];
+  for (let i = 0; i < closes.length; i++) {
+    const c = closes[i];
+    const ts = timestamps[i];
+    if (typeof c === 'number' && Number.isFinite(c) && c > 0 && typeof ts === 'number') {
+      points.push({ timestamp: ts, priceUSD: Number(c.toFixed(2)) });
+    }
+  }
+
+  const out: TickerRangeSeriesResult = {
+    ticker: sym,
+    range: rangeKey,
+    points,
+    previousCloseUSD,
+    source: points.length > 0 ? 'live' : 'none',
+  };
+
+  if (out.source === 'live') {
+    rangeCache.set(cacheKey, out);
+  }
+  return out;
+}

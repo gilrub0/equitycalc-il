@@ -1,6 +1,16 @@
-import { AlertCircle, ArrowUpRight, CheckCircle2, Clock, ShieldCheck, Wallet } from 'lucide-react';
+import { useState } from 'react';
+import {
+  AlertCircle,
+  ArrowUpRight,
+  CheckCircle2,
+  Clock,
+  LineChart,
+  ShieldCheck,
+  Wallet,
+} from 'lucide-react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { PortfolioValueChart } from '../components/PortfolioValueChart';
+import { TickerChartModal } from '../components/TickerChartModal';
 import {
   calculateEsppFromUnits,
   calculateIncrementalBituachLeumi,
@@ -31,6 +41,11 @@ interface OverviewPageProps {
 export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
   const t = getTranslations(state.language);
   const todayISO = new Date().toISOString().slice(0, 10);
+  const [chartTicker, setChartTicker] = useState<{
+    ticker: string;
+    companyName: string;
+    currentPriceUSD: number;
+  } | null>(null);
 
   const rsuCalcs = state.rsuGrants.map((rawGrant) => {
     const v = calculateVesting(
@@ -326,13 +341,30 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
                   </p>
                 </div>
 
-                <div className="shrink-0 text-end">
-                  <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
-                    {formatUSD(item.currentPriceUSD, 2)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 tabular-nums">
-                    {formatILS(item.currentPriceUSD * fxRate, 2)}
-                  </p>
+                <div className="flex shrink-0 items-center gap-2.5">
+                  <div className="text-end">
+                    <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                      {formatUSD(item.currentPriceUSD, 2)}
+                    </p>
+                    <p className="text-[11px] text-slate-500 tabular-nums">
+                      {formatILS(item.currentPriceUSD * fxRate, 2)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setChartTicker({
+                        ticker: item.ticker,
+                        companyName: item.companyName,
+                        currentPriceUSD: item.currentPriceUSD,
+                      })
+                    }
+                    title={state.language === 'he' ? `הצג גרף עבור ${item.ticker}` : `View ${item.ticker} chart`}
+                    aria-label={state.language === 'he' ? `הצג גרף עבור ${item.ticker}` : `View ${item.ticker} chart`}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-slate-500 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:text-emerald-400"
+                  >
+                    <LineChart className="h-4 w-4" />
+                  </button>
                 </div>
               </div>
             ))}
@@ -561,6 +593,17 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </table>
         </div>
       </div>
+
+      <TickerChartModal
+        open={chartTicker !== null}
+        ticker={chartTicker?.ticker ?? ''}
+        companyName={chartTicker?.companyName}
+        currentPriceUSD={chartTicker?.currentPriceUSD ?? 0}
+        fxRate={fxRate}
+        language={state.language}
+        stockProxyUrl={state.stockProxyUrl}
+        onClose={() => setChartTicker(null)}
+      />
     </div>
   );
 }
