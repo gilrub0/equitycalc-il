@@ -7,7 +7,13 @@ import type { AppState } from '../engine/types';
 
 export const STORAGE_KEY = 'equitycalc_il_v2';
 const LEGACY_STORAGE_KEY = 'equitycalc_il_v1';
-const SAMPLE_IDS = new Set(['rsu-sample-0', 'rsu-sample-1', 'rsu-sample-2', 'espp-sample-1']);
+const SAMPLE_IDS = new Set([
+  'rsu-sample-0',
+  'rsu-sample-1',
+  'rsu-sample-2',
+  'espp-sample-0',
+  'espp-sample-1',
+]);
 
 export function loadAppState(): AppState {
   try {
