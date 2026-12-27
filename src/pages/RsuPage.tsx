@@ -93,9 +93,9 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
     setFetchStatus('loading');
     const [quote, avg30] = await Promise.all([
-      lookupTickerQuote(sym, state.stockProxyUrl),
+      lookupTickerQuote(sym),
       form.companyType === 'public' && gDate
-        ? fetch30DayAvgBeforeGrant(sym, gDate, state.stockProxyUrl)
+        ? fetch30DayAvgBeforeGrant(sym, gDate)
         : Promise.resolve({ avgPriceUSD: null, tradingDaysUsed: 0 }),
     ]);
 

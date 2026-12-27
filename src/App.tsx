@@ -360,7 +360,11 @@ export function App() {
             />
           )}
           {activeTab === 'backup' && (
-            <BackupPage state={state} onReplaceState={(next) => setState(next)} />
+            <BackupPage
+              state={state}
+              onReplaceState={(next) => setState(next)}
+              onRefreshFx={() => void refreshLiveFx()}
+            />
           )}
         </main>
       </div>

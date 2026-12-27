@@ -25,7 +25,6 @@ interface TickerChartModalProps {
   currentPriceUSD: number;
   fxRate: number;
   language: Language;
-  stockProxyUrl?: string;
   onClose: () => void;
 }
 
@@ -71,7 +70,6 @@ export function TickerChartModal({
   currentPriceUSD,
   fxRate,
   language,
-  stockProxyUrl,
   onClose,
 }: TickerChartModalProps) {
   const isHe = language === 'he';
@@ -98,7 +96,7 @@ export function TickerChartModal({
     setLoading(true);
     setError(false);
 
-    fetchTickerRangeSeries(ticker, range, stockProxyUrl)
+    fetchTickerRangeSeries(ticker, range)
       .then((res) => {
         if (cancelled) return;
         setPoints(res.points);
@@ -118,7 +116,7 @@ export function TickerChartModal({
     return () => {
       cancelled = true;
     };
-  }, [open, ticker, range, stockProxyUrl]);
+  }, [open, ticker, range]);
 
   const chartData = useMemo(
     () =>

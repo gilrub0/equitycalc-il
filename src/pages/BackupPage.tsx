@@ -9,9 +9,10 @@ import { downloadGrantsCsv, downloadJsonBackup } from '../storage/localStore';
 interface BackupPageProps {
   state: AppState;
   onReplaceState: (next: AppState) => void;
+  onRefreshFx?: () => void;
 }
 
-export function BackupPage({ state, onReplaceState }: BackupPageProps) {
+export function BackupPage({ state, onReplaceState, onRefreshFx }: BackupPageProps) {
   const t = getTranslations(state.language);
   const fileRef = useRef<HTMLInputElement>(null);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -130,8 +131,15 @@ export function BackupPage({ state, onReplaceState }: BackupPageProps) {
               language: state.language,
               currency: state.currency,
               theme: state.theme ?? sample.theme,
-              stockProxyUrl: state.stockProxyUrl || sample.stockProxyUrl,
+              fx: state.fx,
+              esppLots: sample.esppLots.map((lot) => ({
+                ...lot,
+                fxAtPurchase: state.fx.liveRate ?? lot.fxAtPurchase,
+              })),
             });
+            if (state.fx.liveRate === null) {
+              onRefreshFx?.();
+            }
           }}
           className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 text-start shadow-xs transition duration-150 hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-md dark:hover:border-amber-400/60"
         >

@@ -43,7 +43,7 @@ export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: 
     }
 
     setFetchingPrice(true);
-    const quote = await lookupTickerQuote(sym, state.stockProxyUrl);
+    const quote = await lookupTickerQuote(sym);
     if (quote.currentPriceUSD !== null) {
       setSalePriceUSD(quote.currentPriceUSD);
     }

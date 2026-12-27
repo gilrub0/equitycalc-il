@@ -1,6 +1,5 @@
 import {
   createEmptyState,
-  DEFAULT_STOCK_PROXY_URL,
   DEFAULT_TAX_CONFIG_2026,
   FALLBACK_USD_ILS_RATE,
 } from '../engine/taxConstants';
@@ -8,7 +7,7 @@ import type { AppState } from '../engine/types';
 
 export const STORAGE_KEY = 'equitycalc_il_v2';
 const LEGACY_STORAGE_KEY = 'equitycalc_il_v1';
-const SAMPLE_IDS = new Set(['rsu-sample-1', 'rsu-sample-2', 'espp-sample-1']);
+const SAMPLE_IDS = new Set(['rsu-sample-0', 'rsu-sample-1', 'rsu-sample-2', 'espp-sample-1']);
 
 export function loadAppState(): AppState {
   try {
@@ -35,10 +34,6 @@ export function loadAppState(): AppState {
           : 'system',
       defaultWithdrawalFeeUSD:
         typeof parsed.defaultWithdrawalFeeUSD === 'number' ? parsed.defaultWithdrawalFeeUSD : 25,
-      stockProxyUrl:
-        typeof parsed.stockProxyUrl === 'string' && parsed.stockProxyUrl.trim().length > 0
-          ? parsed.stockProxyUrl.trim()
-          : DEFAULT_STOCK_PROXY_URL,
       salary: {
         monthlyGrossSalaryILS:
           typeof parsed.salary?.monthlyGrossSalaryILS === 'number'

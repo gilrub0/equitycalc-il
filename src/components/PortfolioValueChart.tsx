@@ -137,9 +137,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     setLoading(true);
     setFetchError(false);
 
-    Promise.all(
-      tickers.map((t) => fetchDailyHistory(t, startDateISO, todayISO, state.stockProxyUrl))
-    )
+    Promise.all(tickers.map((t) => fetchDailyHistory(t, startDateISO, todayISO)))
       .then((results) => {
         if (cancelled) return;
         const nextMap: Record<string, Record<string, number>> = {};
@@ -161,7 +159,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     return () => {
       cancelled = true;
     };
-  }, [tickers, startDateISO, todayISO, state.stockProxyUrl]);
+  }, [tickers, startDateISO, todayISO]);
 
   // Build daily portfolio value series from startDateISO through todayISO
   const fullSeries: ChartPoint[] = useMemo(() => {

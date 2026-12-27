@@ -15,16 +15,13 @@ export interface Avg30Result {
   tradingDaysUsed: number;
 }
 
+const STOCK_PROXY_URL = 'https://equitycalc-proxy.gilrub0.workers.dev';
+
 async function fetchYahooChart(
   pathWithQuery: string,
-  proxyUrl?: string,
   timeoutMs = 7000
 ): Promise<unknown | null> {
-  const cleanProxy = proxyUrl?.trim().replace(/\/+$/, '');
-  if (!cleanProxy) return null;
-
-  const sep = cleanProxy.includes('?') ? '&' : '?';
-  const url = `${cleanProxy}${sep}path=${encodeURIComponent(pathWithQuery)}`;
+  const url = `${STOCK_PROXY_URL}?path=${encodeURIComponent(pathWithQuery)}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -46,16 +43,12 @@ async function fetchYahooChart(
 /**
  * Fetches company name and current stock price for a ticker via the proxy.
  */
-export async function lookupTickerQuote(
-  ticker: string,
-  proxyUrl?: string
-): Promise<TickerQuoteResult> {
+export async function lookupTickerQuote(ticker: string): Promise<TickerQuoteResult> {
   const sym = ticker.trim().toUpperCase();
   if (!sym) return { ticker: '', companyName: null, currentPriceUSD: null, source: 'none' };
 
   const data = (await fetchYahooChart(
-    `${encodeURIComponent(sym)}?range=5d&interval=1d`,
-    proxyUrl
+    `${encodeURIComponent(sym)}?range=5d&interval=1d`
   )) as {
     chart?: {
       result?: Array<{
@@ -96,8 +89,7 @@ export async function lookupTickerQuote(
  */
 export async function fetch30DayAvgBeforeGrant(
   ticker: string,
-  grantDateISO: string,
-  proxyUrl?: string
+  grantDateISO: string
 ): Promise<Avg30Result> {
   const sym = ticker.trim().toUpperCase();
   if (!sym || !grantDateISO) return { avgPriceUSD: null, tradingDaysUsed: 0 };
@@ -109,8 +101,7 @@ export async function fetch30DayAvgBeforeGrant(
   const period1 = period2 - 75 * 86400;
 
   const data = (await fetchYahooChart(
-    `${encodeURIComponent(sym)}?period1=${period1}&period2=${period2}&interval=1d`,
-    proxyUrl
+    `${encodeURIComponent(sym)}?period1=${period1}&period2=${period2}&interval=1d`
   )) as {
     chart?: {
       result?: Array<{
@@ -163,15 +154,14 @@ const historyCache = new Map<string, DailyHistoryResult>();
 export async function fetchDailyHistory(
   ticker: string,
   startDateISO: string,
-  endDateISO: string,
-  proxyUrl?: string
+  endDateISO: string
 ): Promise<DailyHistoryResult> {
   const sym = ticker.trim().toUpperCase();
   if (!sym || !startDateISO || !endDateISO) {
     return { ticker: sym, closesByDate: {}, source: 'none' };
   }
 
-  const cacheKey = `${sym}|${startDateISO}|${endDateISO}|${proxyUrl ?? ''}`;
+  const cacheKey = `${sym}|${startDateISO}|${endDateISO}`;
   const cached = historyCache.get(cacheKey);
   if (cached) return cached;
 
@@ -187,7 +177,6 @@ export async function fetchDailyHistory(
 
   const data = (await fetchYahooChart(
     `${encodeURIComponent(sym)}?period1=${period1}&period2=${period2}&interval=1d`,
-    proxyUrl,
     10000
   )) as {
     chart?: {
@@ -258,22 +247,20 @@ const rangeCache = new Map<string, TickerRangeSeriesResult>();
  */
 export async function fetchTickerRangeSeries(
   ticker: string,
-  rangeKey: TickerChartRange,
-  proxyUrl?: string
+  rangeKey: TickerChartRange
 ): Promise<TickerRangeSeriesResult> {
   const sym = ticker.trim().toUpperCase();
   if (!sym) {
     return { ticker: '', range: rangeKey, points: [], previousCloseUSD: null, source: 'none' };
   }
 
-  const cacheKey = `${sym}|${rangeKey}|${proxyUrl ?? ''}`;
+  const cacheKey = `${sym}|${rangeKey}`;
   const cached = rangeCache.get(cacheKey);
   if (cached) return cached;
 
   const { range, interval } = rangeConfig[rangeKey];
   const data = (await fetchYahooChart(
     `${encodeURIComponent(sym)}?range=${range}&interval=${interval}`,
-    proxyUrl,
     10000
   )) as {
     chart?: {

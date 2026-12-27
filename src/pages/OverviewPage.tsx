@@ -596,7 +596,6 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
         currentPriceUSD={chartTicker?.currentPriceUSD ?? 0}
         fxRate={fxRate}
         language={state.language}
-        stockProxyUrl={state.stockProxyUrl}
         onClose={() => setChartTicker(null)}
       />
     </div>
