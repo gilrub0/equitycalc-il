@@ -8,6 +8,7 @@ import type { AppState } from '../engine/types';
 export const STORAGE_KEY = 'equitycalc_il_v2';
 const LEGACY_STORAGE_KEY = 'equitycalc_il_v1';
 const SAMPLE_IDS = new Set([
+  'rsu-sample-meta',
   'rsu-sample-0',
   'rsu-sample-1',
   'rsu-sample-2',

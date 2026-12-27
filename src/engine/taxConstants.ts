@@ -87,6 +87,20 @@ export function createSampleState(): AppState {
     },
     rsuGrants: [
       {
+        id: 'rsu-sample-meta',
+        ticker: 'META',
+        companyName: 'Meta Platforms, Inc.',
+        grantDate: monthsAgo(64),
+        trusteeDepositDate: monthsAgo(64),
+        companyType: 'public',
+        track: '102_capital_gains',
+        totalShares: 120,
+        vestedShares: 120,
+        grant30DayAvgUSD: 280.0,
+        currentPriceUSD: 590.0,
+        notes: 'Earlier META grant (fully vested, 102 eligible)',
+      },
+      {
         id: 'rsu-sample-0',
         ticker: 'MSFT',
         companyName: 'Microsoft Corp.',
