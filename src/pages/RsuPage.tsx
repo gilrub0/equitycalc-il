@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CheckCircle2, Clock, Loader2, Pencil, Plus, RefreshCw, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LabelWithInfo } from '../components/LabelWithInfo';
 import { calculateRsuSaleTax, getUnlockDateISO } from '../engine/taxEngine';
 import type {
   AppState,
@@ -415,11 +416,18 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
                 );
                 return (
                   <label className="block text-sm sm:col-span-2">
-                    <span className="font-medium text-slate-700">
-                      {state.language === 'he'
-                        ? 'בחר מחברה קיימת (אופציונלי)'
-                        : 'Copy from existing ticker (optional)'}
-                    </span>
+                    <LabelWithInfo
+                      label={
+                        state.language === 'he'
+                          ? 'בחר מחברה קיימת (אופציונלי)'
+                          : 'Copy from existing ticker (optional)'
+                      }
+                      tooltip={
+                        state.language === 'he'
+                          ? 'ממלא אוטומטית את הטיקר, שם החברה, סוג החברה, המסלול, לוח ההבשלה והמחיר הנוכחי ממענק שכבר שמרת.'
+                          : 'Quickly pre-fills ticker, company name, company type, tax track, vesting schedule, and current price from an existing grant.'
+                      }
+                    />
                     <select
                       value={
                         uniqueByTicker.some(
@@ -462,7 +470,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Ticker + Auto-fetch */}
               <div className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.ticker}</span>
+                <LabelWithInfo
+                  label={t.rsu.ticker}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'סימול המניה בבורסה (לדוגמה: GOOGL, AAPL, MSFT). משמש למשיכת שם החברה, מחיר נוכחי וממוצע 30 יום.'
+                      : 'Stock ticker symbol (e.g., GOOGL, AAPL, MSFT). Used to fetch company name, current price, and 30-day average.'
+                  }
+                />
                 <div className="mt-1 flex gap-2">
                   <input
                     required
@@ -499,7 +514,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Company Name (auto-filled, still editable) */}
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.company}</span>
+                <LabelWithInfo
+                  label={t.rsu.company}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'שם החברה המעניקה. מתמלא אוטומטית לפי הטיקר וניתן לעריכה ידנית.'
+                      : 'Name of the granting company. Auto-filled from the ticker and can be edited manually.'
+                  }
+                />
                 <input
                   type="text"
                   value={form.companyName}
@@ -530,7 +552,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Grant Date (replaces separate Trustee Deposit Date) */}
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.grantDate}</span>
+                <LabelWithInfo
+                  label={t.rsu.grantDate}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'תאריך הענקת ה-RSU. קובע את תחילת ספירת 24 החודשים לסעיף 102 ואת חישוב ממוצע 30 ימי המסחר שלפניו.'
+                      : 'The RSU grant date. Starts the 24-month Section 102 holding clock and anchors the 30-day average price before grant.'
+                  }
+                />
                 <input
                   required
                   type="date"
@@ -554,7 +583,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Total Shares */}
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.totalShares}</span>
+                <LabelWithInfo
+                  label={t.rsu.totalShares}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'סך כל המניות שהוענקו במענק זה (מבושלות ולא מבושלות יחד).'
+                      : 'Total number of shares granted in this award (vested + unvested combined).'
+                  }
+                />
                 <input
                   required
                   type="number"
@@ -568,7 +604,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Optional Vesting Start Date (separate from Grant Date for Section 102 clock) */}
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.vestingStartDate}</span>
+                <LabelWithInfo
+                  label={t.rsu.vestingStartDate}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'אופציונלי. אם לוח ההבשלה מתחיל בתאריך שונה מתאריך ההענקה (למשל מוקדם יותר), הזן כאן. ספירת 102 תישאר לפי תאריך ההענקה.'
+                      : 'Optional. Set if vesting starts on a different date than the grant date (e.g., earlier). Section 102 still uses the grant date.'
+                  }
+                />
                 <input
                   type="date"
                   value={form.vestingStartDate ?? ''}
@@ -585,7 +628,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Optional Already Sold Shares */}
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.soldShares}</span>
+                <LabelWithInfo
+                  label={t.rsu.soldShares}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'כמות המניות שכבר מכרת בעבר ממענק זה. מופחתת מהמניות המבושלות לחישוב הכמות שנותרה למכירה.'
+                      : 'Number of shares from this grant that you have already sold. Subtracted from vested shares to compute sellable shares.'
+                  }
+                />
                 <input
                   type="number"
                   min={0}
@@ -600,7 +650,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
 
               {/* Vesting Schedule Profile */}
               <label className="block text-sm sm:col-span-2">
-                <span className="font-medium text-slate-700">{t.rsu.vestingSchedule}</span>
+                <LabelWithInfo
+                  label={t.rsu.vestingSchedule}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'פרופיל ההבשלה של המענק (צוק ותדירות). מחושב אוטומטית כל רבעון/חודש/שנה מתאריך תחילת ההבשלה.'
+                      : 'Vesting profile (cliff and frequency). Events are anchored directly to the vesting start / grant date.'
+                  }
+                />
                 <select
                   value={form.vestingSchedule ?? DEFAULT_VESTING_SCHEDULE}
                   onChange={(e) =>
@@ -643,7 +700,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               </label>
 
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.companyType}</span>
+                <LabelWithInfo
+                  label={t.rsu.companyType}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'ציבורית (ברירת מחדל): חלק ההטבה הפירותי מבוסס על ממוצע 30 יום לפני ההענקה. פרטית: כל הסכום כרווח הון לאחר 24 חודש.'
+                      : 'Public (default): ordinary income portion uses the 30-day avg before grant. Private: treated as capital gain after 24 months.'
+                  }
+                />
                 <select
                   value={form.companyType}
                   onChange={(e) =>
@@ -657,7 +721,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               </label>
 
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.track}</span>
+                <LabelWithInfo
+                  label={t.rsu.track}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'מסלול המיסוי הישראלי של המענק. מסלול רווח הון 102 מעניק מס של 25% על עליית הערך לאחר 24 חודשים מהענקה.'
+                      : 'Israeli tax track for this grant. Section 102 Capital Gains taxes appreciation at 25% after a 24-month holding period.'
+                  }
+                />
                 <select
                   value={form.track}
                   onChange={(e) => setForm({ ...form, track: e.target.value as RsuTrack })}
@@ -670,7 +741,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               </label>
 
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.avg30}</span>
+                <LabelWithInfo
+                  label={t.rsu.avg30}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'מחיר הסגירה הממוצע ב-30 ימי המסחר שלפני תאריך ההענקה (בדולר). לפי סעיף 102(ב)(3), זהו החלק הממוסה כהכנסת עבודה.'
+                      : 'Average closing price over the 30 trading days strictly before the grant date (USD). Under Section 102(b)(3), taxed as ordinary income.'
+                  }
+                />
                 <input
                   required
                   type="number"
@@ -684,7 +762,14 @@ export function RsuPage({ state, fxRate, onAddGrant, onUpdateGrant, onDeleteGran
               </label>
 
               <label className="block text-sm">
-                <span className="font-medium text-slate-700">{t.rsu.currentPrice}</span>
+                <LabelWithInfo
+                  label={t.rsu.currentPrice}
+                  tooltip={
+                    state.language === 'he'
+                      ? 'מחיר השוק הנוכחי למניה בדולר. נמשך אוטומטית לפי הטיקר וניתן לעדכון ידני.'
+                      : 'Current market price per share in USD. Auto-fetched from the ticker and editable manually.'
+                  }
+                />
                 <input
                   required
                   type="number"

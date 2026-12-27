@@ -13,7 +13,14 @@ import {
 import { calculateVesting, DEFAULT_VESTING_SCHEDULE } from '../engine/vesting';
 import type { AppState, TaxBreakdownResult } from '../engine/types';
 import { getTranslations } from '../i18n/translations';
-import { formatDate, formatILS, formatMoney, formatPct, formatSecondaryMoney } from '../utils/format';
+import {
+  formatDate,
+  formatILS,
+  formatMoney,
+  formatPct,
+  formatSecondaryMoney,
+  formatUSD,
+} from '../utils/format';
 
 interface OverviewPageProps {
   state: AppState;
@@ -132,6 +139,61 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
 
   const netSharePct = totalGrossILS > 0 ? (totalNetILS / totalGrossILS) * 100 : 0;
 
+  // Build one summary card per unique logged ticker across RSU & ESPP
+  const tickerMap = new Map<
+    string,
+    {
+      ticker: string;
+      companyName: string;
+      currentPriceUSD: number;
+      hasRsu: boolean;
+      hasEspp: boolean;
+      totalShares: number;
+    }
+  >();
+  for (const { grant } of rsuCalcs) {
+    const sym = grant.ticker.trim().toUpperCase();
+    if (!sym) continue;
+    const existing = tickerMap.get(sym);
+    if (existing) {
+      existing.hasRsu = true;
+      existing.totalShares += grant.vestedShares;
+      if (!existing.companyName && grant.companyName) existing.companyName = grant.companyName;
+      if (grant.currentPriceUSD > 0) existing.currentPriceUSD = grant.currentPriceUSD;
+    } else {
+      tickerMap.set(sym, {
+        ticker: sym,
+        companyName: grant.companyName || '',
+        currentPriceUSD: grant.currentPriceUSD,
+        hasRsu: true,
+        hasEspp: false,
+        totalShares: grant.vestedShares,
+      });
+    }
+  }
+  for (const { lot } of esppCalcs) {
+    const sym = lot.ticker.trim().toUpperCase();
+    if (!sym) continue;
+    const existing = tickerMap.get(sym);
+    if (existing) {
+      existing.hasEspp = true;
+      existing.totalShares += lot.sharesPurchased;
+      if (existing.currentPriceUSD === 0 && lot.currentPriceUSD > 0) {
+        existing.currentPriceUSD = lot.currentPriceUSD;
+      }
+    } else {
+      tickerMap.set(sym, {
+        ticker: sym,
+        companyName: '',
+        currentPriceUSD: lot.currentPriceUSD,
+        hasRsu: false,
+        hasEspp: true,
+        totalShares: lot.sharesPurchased,
+      });
+    }
+  }
+  const tickerCards = Array.from(tickerMap.values());
+
   const renderStatusPill = (nowTax: TaxBreakdownResult, track: string) => {
     if (track !== '102_capital_gains') {
       return (
@@ -191,7 +253,7 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </p>
         </div>
 
-        <div className="rounded-md border border-emerald-200/70 border-t-2 border-t-emerald-500 bg-white p-4 shadow-xs">
+        <div className="rounded-md border border-slate-200/80 border-t-2 border-t-emerald-500 bg-white p-4 shadow-xs">
           <p className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
             {t.overview.netTakeHome}
           </p>
@@ -228,6 +290,55 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
           </p>
         </div>
       </div>
+
+      {/* Current Stock Prices Row (one card per unique logged ticker) */}
+      {tickerCards.length > 0 && (
+        <section className="space-y-2.5">
+          <h2 className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+            {state.language === 'he' ? 'מחירי מניות נוכחיים' : 'Current Stock Prices'}
+          </h2>
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {tickerCards.map((item) => (
+              <div
+                key={item.ticker}
+                className="flex items-center justify-between gap-3 rounded-md border border-slate-200/80 bg-white px-4 py-3.5 shadow-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-sm font-bold text-slate-900">{item.ticker}</span>
+                    {item.hasRsu && (
+                      <span className="rounded-sm bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        RSU
+                      </span>
+                    )}
+                    {item.hasEspp && (
+                      <span className="rounded-sm bg-teal-50 px-1.5 py-0.5 text-[10px] font-semibold text-teal-700 dark:text-cyan-400">
+                        ESPP
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">
+                    {item.companyName ? (
+                      <bdi>{item.companyName}</bdi>
+                    ) : (
+                      `${item.totalShares} ${state.language === 'he' ? 'מניות' : 'shares'}`
+                    )}
+                  </p>
+                </div>
+
+                <div className="shrink-0 text-end">
+                  <p className="text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                    {formatUSD(item.currentPriceUSD, 2)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 tabular-nums">
+                    {formatILS(item.currentPriceUSD * fxRate, 2)}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Daily Historical Portfolio Value Chart */}
       <PortfolioValueChart state={state} fxRate={fxRate} />

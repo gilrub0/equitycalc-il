@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Info, Loader2, Pencil, RefreshCw, Save, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LabelWithInfo } from '../components/LabelWithInfo';
 import { calculateEsppFromUnits } from '../engine/taxEngine';
 import type { AppState, EsppLot } from '../engine/types';
 import { lookupTickerQuote } from '../services/stockService';
@@ -13,20 +14,6 @@ interface EsppPageProps {
   onAddLot: (lot: EsppLot) => void;
   onUpdateLot: (lot: EsppLot) => void;
   onDeleteLot: (id: string) => void;
-}
-
-function LabelWithInfo({ label, tooltip }: { label: string; tooltip: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-      <span>{label}</span>
-      <span className="group relative inline-flex cursor-help items-center">
-        <Info className="h-3.5 w-3.5 text-slate-400 transition group-hover:text-teal-600" />
-        <span className="pointer-events-none invisible absolute bottom-full start-1/2 z-30 mb-1.5 w-56 -translate-x-1/2 rounded-lg bg-slate-900 px-2.5 py-1.5 text-[11px] font-normal leading-snug text-white opacity-0 shadow-lg transition group-hover:visible group-hover:opacity-100 rtl:translate-x-1/2">
-          {tooltip}
-        </span>
-      </span>
-    </span>
-  );
 }
 
 export function EsppPage({ state, fxRate, onAddLot, onUpdateLot, onDeleteLot }: EsppPageProps) {

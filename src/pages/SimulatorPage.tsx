@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, Clock } from 'lucide-react';
+import { LabelWithInfo } from '../components/LabelWithInfo';
 import {
   calculateIncrementalBituachLeumi,
   calculateIncrementalIncomeTax,
@@ -416,9 +417,18 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
           <div className="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs sm:grid-cols-2">
             {uniqueTickers.map(({ ticker }) => (
               <label key={ticker} className="block text-sm">
-                <span className="font-medium text-slate-700">
-                  {uniqueTickers.length > 1 ? `${t.simulator.salePrice} — ${ticker}` : t.simulator.salePrice}
-                </span>
+                <LabelWithInfo
+                  label={
+                    uniqueTickers.length > 1
+                      ? `${t.simulator.salePrice} — ${ticker}`
+                      : t.simulator.salePrice
+                  }
+                  tooltip={
+                    state.language === 'he'
+                      ? `מחיר המכירה המשוער למניה אחת של ${ticker} בדולר (למשל המחיר הנוכחי או מחיר יעד עתידי).`
+                      : `Hypothetical sale price per share for ${ticker} in USD (e.g., current price or a future target).`
+                  }
+                />
                 <input
                   type="number"
                   min={0}
@@ -431,7 +441,14 @@ export function SimulatorPage({ state, fxRate }: SimulatorPageProps) {
             ))}
 
             <label className="block text-sm">
-              <span className="font-medium text-slate-700">{t.simulator.withdrawalFee}</span>
+              <LabelWithInfo
+                label={t.simulator.withdrawalFee}
+                tooltip={
+                  state.language === 'he'
+                    ? 'עמלת העברה בנקאית / משיכה חד-פעמית מהברוקר בדולר. מופחתת פעם אחת מהסכום המשולב בסימולטור בלבד.'
+                    : 'One-time broker wire/withdrawal fee in USD. Deducted once from the combined proceeds exclusively in this simulator.'
+                }
+              />
               <input
                 type="number"
                 min={0}
