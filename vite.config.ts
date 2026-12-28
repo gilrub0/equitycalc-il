@@ -19,7 +19,7 @@ export default defineConfig({
         theme_color: '#4F46E5',
         background_color: '#F8FAFC',
         display: 'standalone',
-        orientation: 'portrait-primary',
+        orientation: 'any',
         scope: '/equitycalc-il/',
         start_url: '/equitycalc-il/',
         icons: [
