@@ -36,10 +36,15 @@ type RangeKey = '1M' | '3M' | '6M' | '1Y' | 'ALL';
 interface ChartPoint {
   dateISO: string;
   label: string;
+  dayFxRate: number;
   totalILS: number;
   netILS: number;
   rsuILS: number;
   esppILS: number;
+  totalDisplay: number;
+  netDisplay: number;
+  rsuDisplay: number;
+  esppDisplay: number;
   rsuShares: number;
   esppShares: number;
 }
@@ -61,8 +66,7 @@ function formatShortDate(dateISO: string, lang: 'en' | 'he'): string {
   });
 }
 
-function formatCompactMoney(amountILS: number, currency: 'ILS' | 'USD', fxRate: number): string {
-  const val = currency === 'USD' ? (fxRate > 0 ? amountILS / fxRate : 0) : amountILS;
+function formatCompactMoney(val: number, currency: 'ILS' | 'USD'): string {
   const sym = currency === 'USD' ? '$' : '₪';
   if (Math.abs(val) >= 1_000_000) return `${sym}${(val / 1_000_000).toFixed(1)}M`;
   if (Math.abs(val) >= 1_000) return `${sym}${Math.round(val / 1_000)}K`;
@@ -311,13 +315,21 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
 
       // Trim leading days before any unsold shares are held
       if (points.length > 0 || totalILS > 0 || isToday) {
+        const safeDayFx = dayFxRate > 0 ? dayFxRate : 1;
+        const toDisplay = (ils: number) =>
+          state.currency === 'USD' ? Math.round(ils / safeDayFx) : Math.round(ils);
         points.push({
           dateISO: cursor,
           label: formatShortDate(cursor, state.language),
+          dayFxRate,
           totalILS,
           netILS,
           rsuILS,
           esppILS,
+          totalDisplay: toDisplay(rawTotalILS),
+          netDisplay: toDisplay(netILS),
+          rsuDisplay: toDisplay(rsuGrossILS),
+          esppDisplay: toDisplay(esppGrossILS),
           rsuShares,
           esppShares,
         });
@@ -328,7 +340,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     }
 
     return points;
-  }, [startDateISO, todayISO, tickers, historyMap, fxHistoryMap, fallbackPrices, state.rsuGrants, state.esppLots, state.salary, state.taxConfig, fxRate, state.language]);
+  }, [startDateISO, todayISO, tickers, historyMap, fxHistoryMap, fallbackPrices, state.rsuGrants, state.esppLots, state.salary, state.taxConfig, fxRate, state.currency, state.language]);
 
   const visibleSeries = useMemo(() => {
     if (range === 'ALL' || fullSeries.length === 0) return fullSeries;
@@ -347,12 +359,18 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     return null;
   }
 
+  const formatActive = (val: number) =>
+    state.currency === 'USD'
+      ? formatMoney(val * fxRate, 'USD', fxRate)
+      : formatMoney(val, 'ILS', fxRate);
+
   const firstPoint = visibleSeries[0];
   const lastPoint = visibleSeries[visibleSeries.length - 1];
-  const deltaILS = firstPoint && lastPoint ? lastPoint.totalILS - firstPoint.totalILS : 0;
+  const deltaDisplay =
+    firstPoint && lastPoint ? lastPoint.totalDisplay - firstPoint.totalDisplay : 0;
   const deltaPct =
-    firstPoint && firstPoint.totalILS > 0 ? (deltaILS / firstPoint.totalILS) * 100 : 0;
-  const isPositive = deltaILS >= 0;
+    firstPoint && firstPoint.totalDisplay > 0 ? (deltaDisplay / firstPoint.totalDisplay) * 100 : 0;
+  const isPositive = deltaDisplay >= 0;
 
   const ranges: RangeKey[] = ['1M', '3M', '6M', '1Y', 'ALL'];
 
@@ -378,16 +396,20 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                   <TrendingDown className="h-3 w-3" />
                 )}
                 {isPositive ? '+' : ''}
-                {formatMoney(deltaILS, state.currency, fxRate)} (
+                {formatActive(deltaDisplay)} (
                 {isPositive ? '+' : ''}
                 {formatPct(deltaPct)})
               </span>
             )}
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
-            {isHe
-              ? 'מחושב יומית לפי תאריכי הבשלה, רכישות ESPP, מחירי סגירה ושער דולר/שקל היסטוריים'
-              : 'Daily series based on vesting dates, ESPP purchases, and historical closing prices & USD/ILS rates'}
+            {state.currency === 'ILS'
+              ? isHe
+                ? 'מחושב יומית לפי תאריכי הבשלה, רכישות ESPP, מחירי סגירה ושער דולר/שקל היסטוריים'
+                : 'Daily series based on vesting dates, ESPP purchases, and historical closing prices & USD/ILS rates'
+              : isHe
+              ? 'מחושב יומית בדולר לפי תאריכי הבשלה, רכישות ESPP ומחירי סגירה היסטוריים'
+              : 'Daily series in USD based on vesting dates, ESPP purchases, and historical closing prices'}
             {hasSoldShares
               ? isHe
                 ? ' (לא כולל מניות שנמכרו, לפי FIFO)'
@@ -452,6 +474,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
         ) : (
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
+              key={state.currency}
               data={visibleSeries}
               margin={{ top: 8, right: 12, left: 0, bottom: 0 }}
             >
@@ -478,7 +501,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                 minTickGap={36}
               />
               <YAxis
-                tickFormatter={(v) => formatCompactMoney(Number(v), state.currency, fxRate)}
+                tickFormatter={(v) => formatCompactMoney(Number(v), state.currency)}
                 tick={{ fontSize: 11, fill: '#7c8fa1' }}
                 axisLine={false}
                 tickLine={false}
@@ -503,7 +526,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                             {isHe ? 'סה"כ ברוטו' : 'Total Gross'}
                           </span>
                           <span className="font-semibold text-slate-900 tabular-nums dark:text-slate-100">
-                            {formatMoney(p.totalILS, state.currency, fxRate)}
+                            {formatActive(p.totalDisplay)}
                           </span>
                         </div>
                         <div className="flex items-center justify-between gap-4">
@@ -511,21 +534,21 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
                             {isHe ? 'נטו משוער' : 'Est. Net'}
                           </span>
                           <span className="font-bold text-emerald-600 tabular-nums dark:text-emerald-400">
-                            {formatMoney(p.netILS, state.currency, fxRate)}
+                            {formatActive(p.netDisplay)}
                           </span>
                         </div>
                         <div className="my-1 border-t border-slate-100 dark:border-slate-700/70" />
                         <div className="flex items-center justify-between gap-4">
                           <span className="text-slate-500">RSU ({p.rsuShares})</span>
                           <span className="font-medium text-slate-700 tabular-nums dark:text-slate-300">
-                            {formatMoney(p.rsuILS, state.currency, fxRate)}
+                            {formatActive(p.rsuDisplay)}
                           </span>
                         </div>
                         {hasEspp && (
                           <div className="flex items-center justify-between gap-4">
                             <span className="text-slate-500">ESPP ({p.esppShares})</span>
                             <span className="font-medium text-teal-600 tabular-nums dark:text-cyan-400">
-                              {formatMoney(p.esppILS, state.currency, fxRate)}
+                              {formatActive(p.esppDisplay)}
                             </span>
                           </div>
                         )}
@@ -536,7 +559,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
               />
               <Area
                 type="monotone"
-                dataKey="totalILS"
+                dataKey="totalDisplay"
                 stroke="#94A3B8"
                 strokeWidth={1.75}
                 fill="url(#portfolioTotalGrad)"
@@ -545,7 +568,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
               />
               <Area
                 type="monotone"
-                dataKey="netILS"
+                dataKey="netDisplay"
                 stroke="#10B981"
                 strokeWidth={2}
                 fill="url(#portfolioNetGrad)"
@@ -555,7 +578,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
               {hasEspp && (
                 <Area
                   type="monotone"
-                  dataKey="esppILS"
+                  dataKey="esppDisplay"
                   stroke="#06B6D4"
                   strokeWidth={1.5}
                   strokeDasharray="4 3"
