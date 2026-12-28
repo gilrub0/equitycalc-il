@@ -28,7 +28,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { RsuPage } from './pages/RsuPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SimulatorPage } from './pages/SimulatorPage';
-import { fetchLiveUsdIlsRate } from './services/fxService';
+import { fetchLiveUsdIlsRate } from './services/stockService';
 import { loadAppState, saveAppState } from './storage/localStore';
 
 type Tab = 'overview' | 'rsu' | 'espp' | 'simulator' | 'settings' | 'backup';

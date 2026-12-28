@@ -85,6 +85,28 @@ export async function lookupTickerQuote(ticker: string): Promise<TickerQuoteResu
 }
 
 /**
+ * Fetches live USD -> ILS exchange rate via the same Yahoo Finance proxy using symbol ILS=X.
+ * Falls back gracefully to null if offline or unreachable.
+ */
+export async function fetchLiveUsdIlsRate(): Promise<number | null> {
+  const data = (await fetchYahooChart('ILS=X?range=5d&interval=1d')) as {
+    chart?: {
+      result?: Array<{
+        meta?: {
+          regularMarketPrice?: number;
+        };
+      }>;
+    };
+  } | null;
+
+  const rate = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
+  if (typeof rate === 'number' && Number.isFinite(rate) && rate > 1 && rate < 10) {
+    return Number(rate.toFixed(4));
+  }
+  return null;
+}
+
+/**
  * Fetches the 30-trading-day average closing price strictly prior to grantDateISO.
  */
 export async function fetch30DayAvgBeforeGrant(
