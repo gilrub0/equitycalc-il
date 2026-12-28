@@ -74,6 +74,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
   const todayISO = useMemo(() => new Date().toISOString().slice(0, 10), []);
   const [range, setRange] = useState<RangeKey>('ALL');
   const [historyMap, setHistoryMap] = useState<Record<string, Record<string, number>>>({});
+  const [fxHistoryMap, setFxHistoryMap] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(false);
   const [fetchError, setFetchError] = useState(false);
 
@@ -129,7 +130,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     };
   }, [state.rsuGrants, state.esppLots, todayISO]);
 
-  // Fetch daily closing prices for each unique ticker
+  // Fetch daily closing prices for each unique ticker plus historical USD/ILS (ILS=X)
   useEffect(() => {
     if (!startDateISO || tickers.length === 0) return;
 
@@ -137,16 +138,22 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     setLoading(true);
     setFetchError(false);
 
-    Promise.all(tickers.map((t) => fetchDailyHistory(t, startDateISO, todayISO)))
+    Promise.all([
+      ...tickers.map((t) => fetchDailyHistory(t, startDateISO, todayISO)),
+      fetchDailyHistory('ILS=X', startDateISO, todayISO),
+    ])
       .then((results) => {
         if (cancelled) return;
+        const fxResult = results[results.length - 1];
+        const tickerResults = results.slice(0, -1);
         const nextMap: Record<string, Record<string, number>> = {};
         let anyLive = false;
-        for (const r of results) {
+        for (const r of tickerResults) {
           nextMap[r.ticker] = r.closesByDate;
           if (r.source === 'live') anyLive = true;
         }
         setHistoryMap(nextMap);
+        setFxHistoryMap(fxResult.closesByDate);
         setFetchError(!anyLive);
       })
       .catch(() => {
@@ -182,6 +189,22 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
       lastPrice[sym] = seed;
     }
 
+    // Pre-seed last known USD/ILS rate from earliest close <= startDateISO
+    const fxSortedDates = Object.keys(fxHistoryMap).sort();
+    let lastFxRate = fxRate;
+    let foundFxSeed = false;
+    for (const d of fxSortedDates) {
+      const rate = fxHistoryMap[d];
+      if (!(typeof rate === 'number' && rate > 1 && rate < 10)) continue;
+      if (d <= startDateISO) {
+        lastFxRate = rate;
+        foundFxSeed = true;
+      } else {
+        if (!foundFxSeed) lastFxRate = rate;
+        break;
+      }
+    }
+
     const monthlySalaryForBL = getCurrentMonthlySalaryILS(state.salary);
     const points: ChartPoint[] = [];
     let cursor = startDateISO;
@@ -197,6 +220,13 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
           lastPrice[sym] = c;
         }
       }
+      // Advance carried-forward historical USD/ILS rate
+      const fxClose = fxHistoryMap[cursor];
+      if (typeof fxClose === 'number' && fxClose > 1 && fxClose < 10) {
+        lastFxRate = fxClose;
+      }
+      // Use the active FX rate on today so the latest point matches Overview KPIs exactly
+      const dayFxRate = isToday ? fxRate : lastFxRate;
 
       let rsuGrossILS = 0;
       let esppGrossILS = 0;
@@ -220,7 +250,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
             grant: { ...g, vestedShares: heldShares },
             sharesToSell: heldShares,
             salePriceUSD: price,
-            fxRate,
+            fxRate: dayFxRate,
             saleDateISO: cursor,
             salary: state.salary,
             config: state.taxConfig,
@@ -240,15 +270,16 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
             : (lastPrice[sym] ?? l.currentPriceUSD ?? 0);
         if (l.sharesPurchased > 0) {
           esppShares += l.sharesPurchased;
-          const safeFxPurchase = l.fxAtPurchase > 0 ? l.fxAtPurchase : fxRate;
+          const safeFxPurchase =
+            l.fxAtPurchase > 0 ? l.fxAtPurchase : fxHistoryMap[l.purchaseDate] ?? dayFxRate;
           const benefitBaseUSD =
             l.offeringStartFMVUSD > 0 ? l.offeringStartFMVUSD : l.purchaseDateFMVUSD;
-          const grossSale = l.sharesPurchased * Math.max(0, price) * fxRate;
+          const grossSale = l.sharesPurchased * Math.max(0, price) * dayFxRate;
           const discountBenefit = l.benefitTaxPaid
             ? 0
             : l.sharesPurchased * Math.max(0, benefitBaseUSD - l.purchasePriceUSD) * safeFxPurchase;
           const postDiff =
-            l.sharesPurchased * (Math.max(0, price) * fxRate - benefitBaseUSD * safeFxPurchase);
+            l.sharesPurchased * (Math.max(0, price) * dayFxRate - benefitBaseUSD * safeFxPurchase);
           esppGrossILS += grossSale;
           totalOrdinaryILS += discountBenefit;
           totalCapitalGainILS += Math.max(0, postDiff);
@@ -297,7 +328,7 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
     }
 
     return points;
-  }, [startDateISO, todayISO, tickers, historyMap, fallbackPrices, state.rsuGrants, state.esppLots, state.salary, state.taxConfig, fxRate, state.language]);
+  }, [startDateISO, todayISO, tickers, historyMap, fxHistoryMap, fallbackPrices, state.rsuGrants, state.esppLots, state.salary, state.taxConfig, fxRate, state.language]);
 
   const visibleSeries = useMemo(() => {
     if (range === 'ALL' || fullSeries.length === 0) return fullSeries;
@@ -355,8 +386,8 @@ export function PortfolioValueChart({ state, fxRate }: PortfolioValueChartProps)
           </div>
           <p className="mt-0.5 text-xs text-slate-500">
             {isHe
-              ? 'מחושב יומית לפי תאריכי הבשלה, רכישות ESPP ומחיר סגירה היסטורי'
-              : 'Daily series based on vesting dates, ESPP purchases, and historical closing prices'}
+              ? 'מחושב יומית לפי תאריכי הבשלה, רכישות ESPP, מחירי סגירה ושער דולר/שקל היסטוריים'
+              : 'Daily series based on vesting dates, ESPP purchases, and historical closing prices & USD/ILS rates'}
             {hasSoldShares
               ? isHe
                 ? ' (לא כולל מניות שנמכרו, לפי FIFO)'
