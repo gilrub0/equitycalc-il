@@ -145,10 +145,41 @@ export function App() {
     }
   }, []);
 
-  // Fetch live USD/ILS rate and live stock prices once on mount
+  // Fetch live USD/ILS rate and live stock prices on mount, every 5 minutes while visible,
+  // and whenever the user returns to the app after more than 60 seconds.
   useEffect(() => {
-    void refreshLiveFx();
-    void refreshLiveStockPrices();
+    const INTERVAL_MS = 5 * 60 * 1000;
+    const VISIBILITY_COOLDOWN_MS = 60 * 1000;
+    let lastRefreshAt = Date.now();
+
+    const runRefresh = () => {
+      lastRefreshAt = Date.now();
+      void refreshLiveFx();
+      void refreshLiveStockPrices();
+    };
+
+    runRefresh();
+
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        runRefresh();
+      }
+    }, INTERVAL_MS);
+
+    const handleVisibilityChange = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastRefreshAt >= VISIBILITY_COOLDOWN_MS
+      ) {
+        runRefresh();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [refreshLiveFx, refreshLiveStockPrices]);
 
   const isHe = state.language === 'he';
