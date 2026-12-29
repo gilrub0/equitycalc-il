@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Briefcase,
   Calculator,
@@ -28,7 +28,7 @@ import { OverviewPage } from './pages/OverviewPage';
 import { RsuPage } from './pages/RsuPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SimulatorPage } from './pages/SimulatorPage';
-import { fetchLiveUsdIlsRate } from './services/stockService';
+import { fetchLiveUsdIlsRate, lookupTickerQuote } from './services/stockService';
 import { loadAppState, saveAppState } from './storage/localStore';
 
 type Tab = 'overview' | 'rsu' | 'espp' | 'simulator' | 'settings' | 'backup';
@@ -88,10 +88,68 @@ export function App() {
     }));
   }, []);
 
-  // Fetch live USD/ILS rate once on mount
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const [stockPricesLoading, setStockPricesLoading] = useState(false);
+
+  const refreshLiveStockPrices = useCallback(async () => {
+    const snapshot = stateRef.current;
+    const tickerSet = new Set<string>();
+    for (const g of snapshot.rsuGrants) {
+      if (g.companyType === 'public' && g.ticker.trim()) {
+        tickerSet.add(g.ticker.trim().toUpperCase());
+      }
+    }
+    for (const l of snapshot.esppLots) {
+      if (l.ticker.trim()) {
+        tickerSet.add(l.ticker.trim().toUpperCase());
+      }
+    }
+    const tickers = Array.from(tickerSet);
+    if (tickers.length === 0) return;
+
+    setStockPricesLoading(true);
+    try {
+      const results = await Promise.all(tickers.map((sym) => lookupTickerQuote(sym)));
+      const priceMap = new Map<string, { price: number; companyName: string | null }>();
+      for (const q of results) {
+        if (q.currentPriceUSD !== null && q.currentPriceUSD > 0) {
+          priceMap.set(q.ticker.toUpperCase(), {
+            price: q.currentPriceUSD,
+            companyName: q.companyName,
+          });
+        }
+      }
+      if (priceMap.size === 0) return;
+
+      setState((prev) => {
+        let changed = false;
+        const rsuGrants = prev.rsuGrants.map((g) => {
+          const hit = priceMap.get(g.ticker.trim().toUpperCase());
+          if (!hit) return g;
+          const nextCompany = g.companyName || hit.companyName || g.companyName;
+          if (g.currentPriceUSD === hit.price && g.companyName === nextCompany) return g;
+          changed = true;
+          return { ...g, currentPriceUSD: hit.price, companyName: nextCompany };
+        });
+        const esppLots = prev.esppLots.map((l) => {
+          const hit = priceMap.get(l.ticker.trim().toUpperCase());
+          if (!hit || l.currentPriceUSD === hit.price) return l;
+          changed = true;
+          return { ...l, currentPriceUSD: hit.price };
+        });
+        return changed ? { ...prev, rsuGrants, esppLots } : prev;
+      });
+    } finally {
+      setStockPricesLoading(false);
+    }
+  }, []);
+
+  // Fetch live USD/ILS rate and live stock prices once on mount
   useEffect(() => {
     void refreshLiveFx();
-  }, [refreshLiveFx]);
+    void refreshLiveStockPrices();
+  }, [refreshLiveFx, refreshLiveStockPrices]);
 
   const isHe = state.language === 'he';
   const navItems: Array<{
@@ -329,7 +387,13 @@ export function App() {
         {/* Page Content */}
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 sm:px-6 lg:pb-8">
           {activeTab === 'overview' && (
-            <OverviewPage state={state} fxRate={activeFxRate} onNavigate={setActiveTab} />
+            <OverviewPage
+              state={state}
+              fxRate={activeFxRate}
+              onNavigate={setActiveTab}
+              onRefreshPrices={() => void refreshLiveStockPrices()}
+              isRefreshingPrices={stockPricesLoading}
+            />
           )}
           {activeTab === 'rsu' && (
             <RsuPage

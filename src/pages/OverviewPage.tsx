@@ -7,6 +7,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  RefreshCw,
   ShieldCheck,
   Wallet,
   X,
@@ -39,9 +40,17 @@ interface OverviewPageProps {
   state: AppState;
   fxRate: number;
   onNavigate: (tab: 'rsu' | 'espp' | 'simulator' | 'settings') => void;
+  onRefreshPrices?: () => void;
+  isRefreshingPrices?: boolean;
 }
 
-export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
+export function OverviewPage({
+  state,
+  fxRate,
+  onNavigate,
+  onRefreshPrices,
+  isRefreshingPrices = false,
+}: OverviewPageProps) {
   const t = getTranslations(state.language);
   const todayISO = new Date().toISOString().slice(0, 10);
   const [chartTicker, setChartTicker] = useState<{
@@ -425,9 +434,30 @@ export function OverviewPage({ state, fxRate, onNavigate }: OverviewPageProps) {
       {/* Current Stock Prices Row (one card per unique logged ticker) */}
       {tickerCards.length > 0 && (
         <section className="space-y-2.5">
-          <h2 className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
-            {state.language === 'he' ? 'מחירי מניות נוכחיים' : 'Current Stock Prices'}
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[11px] font-semibold tracking-wider uppercase text-slate-500">
+              {state.language === 'he' ? 'מחירי מניות נוכחיים' : 'Current Stock Prices'}
+            </h2>
+            {onRefreshPrices && (
+              <button
+                type="button"
+                onClick={onRefreshPrices}
+                disabled={isRefreshingPrices}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition hover:border-emerald-400 hover:text-emerald-600 disabled:opacity-60 dark:hover:text-emerald-400"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${isRefreshingPrices ? 'animate-spin' : ''}`}
+                />
+                {isRefreshingPrices
+                  ? state.language === 'he'
+                    ? 'מרענן...'
+                    : 'Refreshing...'
+                  : state.language === 'he'
+                  ? 'רענן מחירים'
+                  : 'Refresh prices'}
+              </button>
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {tickerCards.map((item) => (
               <button
